@@ -11,15 +11,20 @@ import {
 import { donoDaPagina } from './notificacoes.js';
 
 /**
- * Rotina do dia: checklist do botão "Rotina" (ver lib/rotina.ts). A rotina é da aba — CRM ARTHUR (SDR) e CRM LUIS
- * CLOSER — e quem marca é o dono da aba (pelo nome, a mesma regra do sininho). Admin, dentro de uma dessas abas, vê a
- * semana, marca folga e edita os blocos; não marca bloco por ninguém.
+ * Rotina do dia: checklist do botão "Rotina" (ver lib/rotina.ts). A rotina é da aba e quem marca é o dono dela (pelo
+ * nome, a mesma regra do sininho). Admin, dentro de uma aba com rotina, vê a semana, marca folga e edita os blocos;
+ * não marca bloco por ninguém.
+ *
+ * O CRM LUIS CLOSER saiu da lista (pedido do Mateus, 30/11/2026): o Luis não usa o checklist. Como o CRM unificado
+ * mostra justamente a rotina do closer (ver paginaDaRotina), na prática o botão "Rotina" e a edição dele pelo admin
+ * não aparecem mais em nenhuma aba. Nada foi apagado: os blocos e as marcações continuam no banco, e devolver
+ * PAGINA_CLOSER_ANTIGA aqui traz tudo de volta como estava.
  */
-const PAGINAS_COM_ROTINA = [PAGINA_DO_SDR, PAGINA_CLOSER_ANTIGA];
+const PAGINAS_COM_ROTINA = [PAGINA_DO_SDR];
 
 /**
- * A rotina que a aba mostra. Depois da consolidação dos CRMs, o CRM unificado (crm-arthur) mostra a rotina do Luis
- * — a do closer, exatamente como está; nenhum bloco muda. A rotina do Arthur fica guardada, sem uso.
+ * A rotina que a aba mostra. Depois da consolidação dos CRMs, o CRM unificado (crm-arthur) mostra a do Luis — a do
+ * closer. A rotina do Arthur fica guardada, sem uso.
  */
 async function paginaDaRotina(pagina: string): Promise<string> {
   const alvo = abaDeFora(pagina) ?? pagina;

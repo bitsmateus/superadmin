@@ -1251,7 +1251,10 @@ function BoardGroup({
     )
     observador.observe(alvo)
     return () => observador.disconnect()
-  }, [rowsNaTela.length, rows.length])
+    // `open` entra nas dependências porque o quadro NASCE FECHADO: sem ele o efeito rodava uma vez com a
+    // tabela ainda não renderizada (sentinela = null), saía fora, e nunca mais voltava — a lista ficava
+    // presa nas primeiras 150 linhas e só o botão "carregar mais" funcionava.
+  }, [open, rowsNaTela.length, rows.length])
   // Venda desfeita continua no quadro (pra não sumir o histórico) mas fica FORA dos totais —
   // senão o somatório de MRR contaria dinheiro que não entrou.
   const totalRows = React.useMemo(() => rows.filter((r) => !r.vendaRevertida), [rows])

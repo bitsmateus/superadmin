@@ -117,10 +117,10 @@ const CHECKBOX_COL_WIDTH = 58
 const LOTE_DE_LINHAS = 150
 
 /**
- * As etiquetas que ficam ao lado do nome (TUBARÃO, origem, status da IA, SDR): 2px MENORES que o nome (nome 14px,
- * etiqueta 12px — pedido de 30/11), na mesma linha e alinhadas no meio dele.
+ * As etiquetas que ficam ao lado do nome (TUBARÃO, origem, status da IA, SDR): bem menores que o nome (nome 12px,
+ * etiqueta 8px — pedido de 30/11), na mesma linha e alinhadas no meio dele.
  */
-const SELO_DO_NOME = 'rounded px-1.5 py-0.5 text-xs font-semibold leading-4'
+const SELO_DO_NOME = 'rounded px-1 py-px text-[8px] font-semibold leading-3'
 
 const COLUMNS: ColumnDef[] = [
   // 300px: o nome inteiro mais uma etiqueta cabem na mesma linha sem cortar nada (ver migraLarguraDoNomeUmaVez).
@@ -1465,13 +1465,9 @@ function BoardGroup({
                   className={cn(
                     'group border-b border-line transition-colors',
                     draggingIds?.includes(row.id) ? 'opacity-40' : '',
-                    // Onde a lead vai cair (linha marcada em cima, como no Monday) e a faixa lateral do lead de
-                    // Tubarão saem os dois em box-shadow, então vão JUNTOS numa classe só: duas classes
-                    // `shadow-[...]` no mesmo elemento escrevem a mesma propriedade e uma apagaria a outra.
-                    alvoDoArraste === row.id && row.tubarao ? 'shadow-[inset_0_2px_0_0_#4F8EF7,inset_3px_0_0_0_#0EA5E9]'
-                      : alvoDoArraste === row.id ? 'shadow-[inset_0_2px_0_0_#4F8EF7]'
-                        // Faixa, e não fundo, pro lead de Tubarão não brigar com o lilás da Luiza.
-                        : row.tubarao ? 'shadow-[inset_3px_0_0_0_#0EA5E9]' : '',
+                    // Onde a lead vai cair (linha marcada em cima, como no Monday). A faixa do lead de Tubarão fica na
+                    // PRIMEIRA CÉLULA (abaixo): box-shadow no <tr> o Chrome desenha picotado e encavalado nas linhas vizinhas.
+                    alvoDoArraste === row.id ? 'shadow-[inset_0_2px_0_0_#4F8EF7]' : '',
                     row.vendaRevertida ? 'bg-elevate/[0.03] text-foreground/40 line-through decoration-foreground/30' : '',
                     // A Luiza está com a lead agora: linha inteira em lilás bem claro. Vem ANTES do `selected`
                     // pra seleção continuar vencendo (quem marcou precisa ver o que marcou).
@@ -1482,7 +1478,8 @@ function BoardGroup({
                       : row.iaAtiva ? '' : 'hover:bg-accent/[0.04]',
                   )}
                 >
-                  <td className={cn('px-1.5 py-1.5 align-middle', GRID_BORDER)}>
+                  {/* Faixa, e não fundo, pro lead de Tubarão não brigar com o lilás da Luiza. */}
+                  <td className={cn('px-1.5 py-1.5 align-middle', GRID_BORDER, row.tubarao && 'shadow-[inset_3px_0_0_0_#0EA5E9]')}>
                     <div className="flex items-center gap-0.5">
                       <span
                         draggable
@@ -1520,11 +1517,13 @@ function BoardGroup({
                           {formatDateTimeShort(row.createdAt)}
                         </div>
                       ) : col.key === 'nome' ? (
-                        /* Nome e marcas na MESMA linha, no mesmo tamanho de letra e centrados (pedido de 30/11).
-                           O nome nunca aparece cortado nem com "…": fora de edição ele é texto que quebra linha
-                           (ver EditableField.quebraLinha) e a linha toda pode quebrar — no celular é a etiqueta
-                           que desce. Quem cede largura é a etiqueta (min-w-0 + truncate), nunca o nome. */
-                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 py-1 pr-1.5">
+                        /* Nome (12px) e marcas (8px) na MESMA linha, centrados (pedido de 30/11). O nome nunca aparece
+                           cortado nem com "…": fora de edição ele é texto que quebra linha (ver EditableField.quebraLinha);
+                           quem cede largura é a etiqueta (min-w-0 + truncate). O botão das Atualizações fica SEMPRE à
+                           direita, fora do bloco que quebra — antes ele descia sozinho pra outra linha e a linha da
+                           tabela dobrava de altura à toa. */
+                        <div className="flex items-center gap-1 py-1 pr-1.5">
+                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                           <EditableField
                             quebraLinha
                             comecaEditando={row.id === focusRowId}
@@ -1533,7 +1532,7 @@ function BoardGroup({
                             } : undefined}
                             value={row.nome}
                             onSave={(next) => leadBoardsService.updateRow(row.id, { nome: next })}
-                            className="min-w-0 bg-transparent px-2.5 py-0.5 text-sm font-normal leading-5 text-foreground"
+                            className="min-w-0 bg-transparent px-2.5 py-0.5 text-[12px] font-normal leading-4 text-foreground"
                           />
                           {row.tubarao && (
                             <span
@@ -1576,12 +1575,13 @@ function BoardGroup({
                               </span>
                             )
                           )}
+                         </div>
                           <button
                             type="button"
                             onClick={() => onOpenLead(row.id)}
                             title="Abrir lead"
                             className={cn(
-                              'toque-44 relative ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors',
+                              'toque-44 relative grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors',
                               row.notesCount > 0 ? 'bg-accent/15 hover:bg-accent/25' : 'hover:bg-elevate/[0.08]',
                             )}
                           >

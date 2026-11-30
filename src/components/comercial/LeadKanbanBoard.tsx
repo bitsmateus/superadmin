@@ -38,10 +38,10 @@ const ARCHIVE_STATUS = 'Arquivado'
 const COLUMN_W = 320
 
 /**
- * Etiquetas ao lado do nome no cartão (TUBARÃO, origem, status da IA): 2px menores que o nome (14px -> 12px),
- * alinhadas no meio dele — igual à coluna Nome da lista (SELO_DO_NOME em LeadBoardsView).
+ * Etiquetas ao lado do nome no cartão (TUBARÃO, origem, status da IA): nome 12px, etiqueta 8px, alinhadas no meio
+ * dele — igual à coluna Nome da lista (SELO_DO_NOME em LeadBoardsView).
  */
-const SELO_DO_CARTAO = 'ml-1.5 inline-block rounded px-1.5 py-0.5 align-middle text-xs font-semibold leading-4'
+const SELO_DO_CARTAO = 'ml-1.5 inline-block rounded px-1 py-px align-middle text-[8px] font-semibold leading-3'
 
 type Column = { key: string; label: string; color: string; archive?: boolean }
 
@@ -490,7 +490,7 @@ function KanbanCard({
       )}
     >
       <div className="flex items-start gap-1.5">
-        <div className="min-w-0 flex-1 break-words text-sm font-medium text-foreground">
+        <div className="min-w-0 flex-1 break-words text-[12px] font-medium leading-5 text-foreground">
           {row.nome || 'Sem nome'}
           {/* O SDR do lado do nome (pedido de 13/11): "Fabiana · IA Luiza". */}
           {!modoDemanda && row.sdr && <span className="font-normal text-foreground/45"> · {row.sdr}</span>}

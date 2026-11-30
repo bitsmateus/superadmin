@@ -227,7 +227,7 @@ export function validarPatchIntegracao(body: unknown): PatchValidado {
       out.campos[chave] = v;
     } else if (chave === 'ia_status') {
       if (valor !== null && typeof valor !== 'string') return { ...out, erro: '"ia_status" deve ser texto.' };
-      out.campos.ia_status = (valor ?? '').trim().slice(0, LIMITE_IA_STATUS);
+      out.campos.ia_status = String(valor ?? '').trim().slice(0, LIMITE_IA_STATUS);
     } else if (chave === 'ia_atualizado_em') {
       if (valor === null || valor === '') out.campos[chave] = null;
       else {
@@ -367,7 +367,7 @@ export function validarCriacaoIntegracao(body: unknown): CriacaoValidada {
       else out.booleanos[chave] = v;
     } else if (chave === 'ia_status') {
       if (valor !== null && typeof valor !== 'string') out.erros.push('"ia_status" deve ser texto.');
-      else out.campos.ia_status = (valor ?? '').trim().slice(0, LIMITE_IA_STATUS);
+      else out.campos.ia_status = String(valor ?? '').trim().slice(0, LIMITE_IA_STATUS);
     } else if (chave === 'ia_atualizado_em') {
       const d = valor === null || valor === '' ? null : parseDataIntegracao(valor);
       if (valor !== null && valor !== '' && !d) out.erros.push('"ia_atualizado_em" deve ser uma data ISO válida.');

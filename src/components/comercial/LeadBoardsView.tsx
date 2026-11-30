@@ -117,10 +117,10 @@ const CHECKBOX_COL_WIDTH = 58
 const LOTE_DE_LINHAS = 150
 
 /**
- * As etiquetas que ficam ao lado do nome (TUBARÃO, origem, status da IA, SDR): 8px, bem menores que o nome (que fica
+ * As etiquetas que ficam ao lado do nome (TUBARÃO, origem, status da IA, SDR): 10px, menores que o nome (que fica
  * no tamanho de sempre, 14px — pedido de 30/11), na mesma linha e alinhadas no meio dele.
  */
-const SELO_DO_NOME = 'rounded px-1 py-px text-[8px] font-semibold leading-3'
+const SELO_DO_NOME = 'rounded px-1.5 py-px text-[10px] font-semibold leading-4'
 
 const COLUMNS: ColumnDef[] = [
   // 300px: o nome inteiro mais uma etiqueta cabem na mesma linha sem cortar nada (ver migraLarguraDoNomeUmaVez).
@@ -1516,7 +1516,7 @@ function BoardGroup({
                           {formatDateTimeShort(row.createdAt)}
                         </div>
                       ) : col.key === 'nome' ? (
-                        /* Nome (14px) e marcas (8px) na MESMA linha, centrados (pedido de 30/11). O nome nunca aparece
+                        /* Nome (14px) e marcas (10px) na MESMA linha, centrados (pedido de 30/11). O nome nunca aparece
                            cortado nem com "…": fora de edição ele é texto que quebra linha (ver EditableField.quebraLinha);
                            quem cede largura é a etiqueta (min-w-0 + truncate). O botão das Atualizações fica SEMPRE à
                            direita, fora do bloco que quebra — antes ele descia sozinho pra outra linha e a linha da

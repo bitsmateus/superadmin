@@ -38,10 +38,10 @@ const ARCHIVE_STATUS = 'Arquivado'
 const COLUMN_W = 320
 
 /**
- * Etiquetas ao lado do nome no cartão (TUBARÃO, origem, status da IA): 8px (o nome fica nos 14px de sempre), alinhadas no meio
+ * Etiquetas ao lado do nome no cartão (TUBARÃO, origem, status da IA): 10px (o nome fica nos 14px de sempre), alinhadas no meio
  * dele — igual à coluna Nome da lista (SELO_DO_NOME em LeadBoardsView).
  */
-const SELO_DO_CARTAO = 'ml-1.5 inline-block rounded px-1 py-px align-middle text-[8px] font-semibold leading-3'
+const SELO_DO_CARTAO = 'ml-1.5 inline-block rounded px-1.5 py-px align-middle text-[10px] font-semibold leading-4'
 
 type Column = { key: string; label: string; color: string; archive?: boolean }
 

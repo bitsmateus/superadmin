@@ -342,24 +342,27 @@ function KanbanColumn({
     >
       <div
         data-col-head=""
-        className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-white"
+        // Nome da coluna + valores + contador não cabiam numa linha de 320px: o nome virava "Primeiro Co…".
+        // Agora a linha quebra e os valores descem; o nome fica inteiro.
+        className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-3 py-2 text-sm font-semibold text-white"
         style={{ backgroundColor: col.color, '--col': col.color } as React.CSSProperties}
       >
-        <span className="truncate">{col.label}</span>
-        {(totalMrr > 0 || totalImplementacao > 0) && (
-          <span className="shrink-0 text-[11px] font-medium text-white/85" title="Valor MRR / Valor de Implementação">
-            {formatBRLCompact(totalMrr)} / {formatBRLCompact(totalImplementacao)}
-          </span>
-        )}
+        <span className="min-w-0 break-words">{col.label}</span>
         <span className="ml-auto shrink-0 rounded-full bg-white/25 px-1.5 py-0.5 text-[11px]">{rows.length}</span>
         <button
           type="button"
           onClick={onToggle}
           title={collapsed ? 'Mostrar cards' : 'Recolher cards'}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded hover:bg-white/20 sm:h-5 sm:w-5"
+          aria-label={collapsed ? 'Mostrar cards' : 'Recolher cards'}
+          className="toque-44 grid h-7 w-7 shrink-0 place-items-center rounded hover:bg-white/20 sm:h-5 sm:w-5"
         >
           {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
         </button>
+        {(totalMrr > 0 || totalImplementacao > 0) && (
+          <span className="w-full text-[11px] font-medium text-white/85" title="Valor MRR / Valor de Implementação">
+            {formatBRLCompact(totalMrr)} / {formatBRLCompact(totalImplementacao)}
+          </span>
+        )}
       </div>
       {/* Recolhida: só os cards somem (a coluna e o cabeçalho continuam do mesmo tamanho). Ainda
           dá pra soltar um card no cabeçalho pra mover pra essa coluna. */}

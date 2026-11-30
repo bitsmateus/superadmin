@@ -87,7 +87,7 @@ export function TelefoneAcoes({ telefone, className }: { telefone: string; class
         onClick={abrir}
         title="Copiar ou ligar"
         className={cn(
-          'grid h-7 w-7 shrink-0 place-items-center rounded-md text-foreground/35 transition-colors hover:bg-elevate/[0.08] hover:text-accent',
+          'toque-44 grid h-7 w-7 shrink-0 place-items-center rounded-md text-foreground/35 transition-colors hover:bg-elevate/[0.08] hover:text-accent',
           aberto && 'bg-accent/10 text-accent',
           className,
         )}

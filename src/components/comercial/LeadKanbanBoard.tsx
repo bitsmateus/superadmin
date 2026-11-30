@@ -15,6 +15,7 @@ import { leadBoardsService } from '@/services/leadBoards'
 import { isLeadLabelsLoaded, leadLabelsService } from '@/services/leadLabels'
 import { LeadLabelCell, ManageLabelsModal } from '@/components/comercial/LeadLabelCell'
 import { cn } from '@/lib/utils'
+import { desdeQuando } from '@/lib/marcaDoLead'
 import { compararPorEntradaNaColuna, ehColunaDeDisparo, origemMostraSelo, quadroDoStatus, rotuloDaOrigem } from '@/lib/regraDoStatus'
 import { KanbanColunasNav } from '@/components/ui/KanbanColunasNav'
 import { formatBRLCompact, parseBRLCents } from '@/lib/currency'
@@ -473,6 +474,11 @@ function KanbanCard({
         'cursor-grab touch-manipulation select-none rounded-lg border border-line bg-card p-2.5 shadow-sm transition-shadow [-webkit-touch-callout:none] hover:shadow-md active:cursor-grabbing',
         !overlay && isDragging && 'opacity-40',
         overlay && 'w-64 rotate-2 shadow-xl',
+        // Mesma leitura da lista: a Luiza com a lead deixa o cartão lilás, e o lead de Tubarão ganha faixa na
+        // lateral (faixa, não fundo, pra as duas marcas aparecerem juntas). A faixa é a borda esquerda, não
+        // box-shadow: o cartão já usa shadow-sm/hover:shadow-md, e uma sombra nova apagaria a elevação dele.
+        row.iaAtiva && 'bg-violet-500/[0.07]',
+        row.tubarao && 'border-l-[3px] border-l-cyan-500',
       )}
     >
       <div className="flex items-start gap-1.5">
@@ -480,6 +486,23 @@ function KanbanCard({
           {row.nome || 'Sem nome'}
           {/* O SDR do lado do nome (pedido de 13/11): "Fabiana · IA Luiza". */}
           {!modoDemanda && row.sdr && <span className="font-normal text-foreground/45"> · {row.sdr}</span>}
+          {row.tubarao && (
+            <span
+              title="Lead de Tubarão"
+              className="ml-1.5 inline-block rounded bg-cyan-500/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-cyan-700 dark:text-cyan-300"
+            >
+              TUBARÃO
+            </span>
+          )}
+          {row.iaAtiva && (
+            <span
+              title={`A IA Luiza está com esta lead${row.iaStatus ? `: ${row.iaStatus}` : ''}${
+                desdeQuando(row.iaAtualizadoEm) ? ` (${desdeQuando(row.iaAtualizadoEm)})` : ''}`}
+              className="ml-1.5 inline-block max-w-full truncate rounded bg-violet-500/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-violet-700 dark:text-violet-300"
+            >
+              {row.iaStatus || 'com a Luiza'}
+            </span>
+          )}
           {origemMostraSelo(row.origem) && (
             <span
               title={`Origem: ${rotuloDaOrigem(row.origem)}`}

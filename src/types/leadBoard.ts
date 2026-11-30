@@ -142,6 +142,16 @@ export interface LeadRow {
   /** Quem FECHOU a venda (só a aba Vendas usa). Diferente do SDR = a venda também gera a comissão
    * de fechamento pra essa pessoa; vazio ou igual ao SDR = só a comissão de SDR. */
   closer: string
+  /** Lead "de Tubarão" (DDD 48 ou Tipo começando com "tubarao"). Antes dava pra saber pelo card estar na aba CRM
+   * TUBARAO; com a junção dela dentro do CRM LUIS ATUALIZADO, é esta marca que diz. */
+  tubarao: boolean
+  /** A IA Luiza está com a lead agora (atendendo ou mandando mensagem). Quem liga e desliga é o n8n, pela API de
+   * integração: o app só mostra. */
+  iaAtiva: boolean
+  /** O que a Luiza está fazendo, em uma linha ("atendendo", "cadência 3º dia", "parada: atendente no ticket"). */
+  iaStatus: string
+  /** Quando o iaAtiva/iaStatus mudou pela última vez. null = a Luiza nunca mexeu nesta lead. */
+  iaAtualizadoEm: string | null
 }
 
 /**
@@ -159,6 +169,9 @@ export type LeadRowField = Exclude<
   | 'deletedAt' | 'deleteReason' | 'vendaOrigemId' | 'vendaRevertida' | 'mrrPendente' | 'implPendente'
   | 'observacoes' | 'veioDoFunil' | 'contratoAssinado' | 'espelhoOrigemId' | 'copiaIaOrigemId' | 'espelhoOrigensExtras' | 'entrouColunaEm' | 'closer' | 'metaLeadId'
   | 'boasVindasEnviadaEm' | 'boasVindasErro'
+  // Marca booleana (Tubarão) e o que a Luiza está fazendo: não são colunas de texto do quadro — não entram na
+  // importação nem na exportação CSV, e `iaAtiva`/`iaStatus`/`iaAtualizadoEm` só o n8n escreve.
+  | 'tubarao' | 'iaAtiva' | 'iaStatus' | 'iaAtualizadoEm'
 >
 
 /** Arquivo anexado a uma atualização (imagem/PDF), guardado como data URL. */

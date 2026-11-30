@@ -68,6 +68,10 @@ type LeadRowRow = {
   meta_lead_id?: string | null
   boas_vindas_enviada_em?: string | null
   boas_vindas_erro?: string | null
+  tubarao?: boolean | null
+  ia_ativa?: boolean | null
+  ia_status?: string | null
+  ia_atualizado_em?: string | null
 }
 function rowToLead(r: LeadRowRow): LeadRow {
   return {
@@ -99,6 +103,10 @@ function rowToLead(r: LeadRowRow): LeadRow {
     closer: r.closer ?? '',
     lastNotePreview: r.last_note_preview ?? '',
     lastNoteAt: r.last_note_at ?? null,
+    tubarao: r.tubarao ?? false,
+    iaAtiva: r.ia_ativa ?? false,
+    iaStatus: r.ia_status ?? '',
+    iaAtualizadoEm: r.ia_atualizado_em ?? null,
   }
 }
 function leadToRow(patch: Partial<LeadRow>): Record<string, unknown> {
@@ -107,6 +115,8 @@ function leadToRow(patch: Partial<LeadRow>): Record<string, unknown> {
   if ('tipo' in patch) row.tipo = patch.tipo
   if ('categoria' in patch) row.categoria = patch.categoria
   if ('etiqueta' in patch) row.etiqueta = patch.etiqueta
+  // Tubarão é marca manual pela ficha. iaAtiva/iaStatus NÃO entram aqui: quem grava é o n8n, o app só lê.
+  if ('tubarao' in patch) row.tubarao = patch.tubarao
   if ('followup' in patch) row.followup = patch.followup
   if ('disparo' in patch) row.disparo = patch.disparo
   if ('origem' in patch) row.origem = patch.origem
@@ -267,7 +277,7 @@ function buildAndPostRow(boardId: string, initial?: Partial<LeadRow>): { row: Le
     lastNotePreview: '', lastNoteAt: null,
     position, createdAt: now, updatedAt: now, deletedAt: null, deleteReason: null,
     mrrPendente: true, implPendente: true, observacoes: '', veioDoFunil: false,
-    contratoAssinado: false, ...initial,
+    contratoAssinado: false, tubarao: false, iaAtiva: false, iaStatus: '', iaAtualizadoEm: null, ...initial,
   }
   rows = [...rows, row]
   notify()

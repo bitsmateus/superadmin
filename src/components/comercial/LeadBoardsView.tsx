@@ -28,6 +28,7 @@ import {
   ScrollText,
   Search,
   StickyNote,
+  Tag,
   Trash2,
   Upload,
   Phone,
@@ -50,6 +51,7 @@ import { LeadDashboardView } from '@/components/comercial/LeadDashboardView'
 import { DashboardDoSuporte } from '@/components/comercial/DashboardDoSuporte'
 import { CloserMetricsGrid } from '@/components/comercial/CloserMetricsGrid'
 import { isLeadTubarao, PAGINA_TUBARAO } from '@/lib/leadTubarao'
+import { desdeQuando, MARCAS, passaNaMarca, rotuloDaMarca, type MarcaDoLead } from '@/lib/marcaDoLead'
 import { limiteDeDiasDoTipo } from '@/lib/diasDeContato'
 import { useCrmConsolidado, PAGINA_UNIFICADA } from '@/hooks/useCrmConsolidado'
 import { formatarResposta, ordemDaPrioridade, passaNaPrioridade, prioridadeExibida, textoSeguroNoCsv, OPCOES_DE_PRIORIDADE, SEM_PRIORIDADE } from '@/lib/respostaMeta'
@@ -577,6 +579,59 @@ function PrioridadeFilterButton({ value, onChange }: { value: string | null; onC
   )
 }
 
+/**
+ * Filtro rápido por marca do lead: Só Tubarão / Sem Tubarão / Com a Luiza. Separado do "Filtro" grande porque são
+ * as duas perguntas que o time faz o tempo todo, e três cliques pra isso não se paga.
+ */
+export function MarcaFilterButton({ value, onChange }: { value: MarcaDoLead | null; onChange: (v: MarcaDoLead | null) => void }) {
+  const [open, setOpen] = React.useState(false)
+  const ref = React.useRef<HTMLDivElement>(null)
+  useOutsideClose(ref, open, () => setOpen(false))
+
+  return (
+    <div ref={ref} className="relative">
+      <ToolbarButton
+        icon={<Tag className="h-3.5 w-3.5" />}
+        onClick={() => setOpen((o) => !o)}
+        className={value ? 'text-accent' : undefined}
+      >
+        {value ? rotuloDaMarca(value) : 'Marca'}
+      </ToolbarButton>
+      {open && (
+        <div className="absolute left-0 top-full z-20 mt-1 w-44 rounded-lg border border-line bg-card p-1.5 shadow-xl">
+          <button
+            type="button"
+            onClick={() => { onChange(null); setOpen(false) }}
+            className={cn(
+              'flex w-full items-center rounded-md px-2 py-1.5 text-left text-xs',
+              !value ? 'bg-accent/10 font-medium text-accent' : 'text-foreground/70 hover:bg-elevate/[0.04]',
+            )}
+          >
+            Todos
+          </button>
+          {MARCAS.map((m) => (
+            <button
+              key={m.valor}
+              type="button"
+              onClick={() => { onChange(m.valor); setOpen(false) }}
+              className={cn(
+                'flex w-full items-center rounded-md px-2 py-1.5 text-left text-xs',
+                value === m.valor ? 'bg-accent/10 font-medium text-accent' : 'text-foreground/70 hover:bg-elevate/[0.04]',
+              )}
+            >
+              <span
+                className={cn('mr-2 h-2.5 w-2.5 shrink-0 rounded-sm',
+                  m.valor === 'ia-ativa' ? 'bg-violet-500' : m.valor === 'tubarao' ? 'bg-cyan-500' : 'bg-foreground/20')}
+              />
+              {m.rotulo}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function SdrFilterButton({ value, onChange, rotulo = 'SDR' }: { value: string | null; onChange: (v: string | null) => void; rotulo?: string }) {
   const labels = useLeadLabels('sdr')
   const [open, setOpen] = React.useState(false)
@@ -1047,6 +1102,7 @@ interface BoardGroupProps {
   allBoards: LeadBoard[]
   search: string
   sdrFilter: string | null
+  marcaFilter: MarcaDoLead | null
   prioridadeFilter: string | null
   filterRules: FilterRule[]
   focusRowId: string | null
@@ -1078,7 +1134,7 @@ interface BoardGroupProps {
 }
 
 function BoardGroup({
-  board, allBoards, search, sdrFilter, prioridadeFilter, filterRules, focusRowId, onFocused, onCreateRow, onOpenLead, registerScrollEl,
+  board, allBoards, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, focusRowId, onFocused, onCreateRow, onOpenLead, registerScrollEl,
   onTableScroll,
   selectedIds, onToggleRow, onToggleAll,
   draggingIds, isDragOver, onRowDragStart, onRowDragEnd, onBoardDragOver, onBoardDragLeave, onBoardDrop,
@@ -1129,13 +1185,13 @@ function BoardGroup({
   const allRows = useLeadRows(board.id)
   const rows = React.useMemo(() => {
     const filtered = allRows.filter((r) =>
-      matchesSearch(r, search) && (!sdrFilter || r.sdr === sdrFilter) && passaNaPrioridade(r.prioridade, prioridadeFilter) && matchesLeadFilters(r, filterRules),
+      matchesSearch(r, search) && (!sdrFilter || r.sdr === sdrFilter) && passaNaMarca(r, marcaFilter) && passaNaPrioridade(r.prioridade, prioridadeFilter) && matchesLeadFilters(r, filterRules),
     )
     return [...filtered].sort((a, b) => {
       const cmp = compareRowsByColumn(a, b, sortBy.key)
       return sortBy.desc ? -cmp : cmp
     })
-  }, [allRows, search, sdrFilter, prioridadeFilter, filterRules, sortBy])
+  }, [allRows, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy])
   const allSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r.id))
   // Venda desfeita continua no quadro (pra não sumir o histórico) mas fica FORA dos totais —
   // senão o somatório de MRR contaria dinheiro que não entrou.
@@ -1343,10 +1399,19 @@ function BoardGroup({
                   className={cn(
                     'group border-b border-line transition-colors',
                     draggingIds?.includes(row.id) ? 'opacity-40' : '',
-                    // Onde a lead vai cair: linha marcada em cima, como no Monday.
-                    alvoDoArraste === row.id ? 'shadow-[inset_0_2px_0_0_#4F8EF7]' : '',
+                    // Onde a lead vai cair (linha marcada em cima, como no Monday) e a faixa lateral do lead de
+                    // Tubarão saem os dois em box-shadow, então vão JUNTOS numa classe só: duas classes
+                    // `shadow-[...]` no mesmo elemento escrevem a mesma propriedade e uma apagaria a outra.
+                    alvoDoArraste === row.id && row.tubarao ? 'shadow-[inset_0_2px_0_0_#4F8EF7,inset_3px_0_0_0_#0EA5E9]'
+                      : alvoDoArraste === row.id ? 'shadow-[inset_0_2px_0_0_#4F8EF7]'
+                        // Faixa, e não fundo, pro lead de Tubarão não brigar com o lilás da Luiza.
+                        : row.tubarao ? 'shadow-[inset_3px_0_0_0_#0EA5E9]' : '',
                     row.vendaRevertida ? 'bg-elevate/[0.03] text-foreground/40 line-through decoration-foreground/30' : '',
-                    selected ? 'bg-accent/10 hover:bg-accent/15' : 'hover:bg-accent/[0.04]',
+                    // A Luiza está com a lead agora: linha inteira em lilás bem claro. Vem ANTES do `selected`
+                    // pra seleção continuar vencendo (quem marcou precisa ver o que marcou).
+                    row.iaAtiva && !selected ? 'bg-violet-500/[0.07] hover:bg-violet-500/[0.12]' : '',
+                    selected ? 'bg-accent/10 hover:bg-accent/15'
+                      : row.iaAtiva ? '' : 'hover:bg-accent/[0.04]',
                   )}
                 >
                   <td className={cn('px-1.5 py-1.5 align-middle', GRID_BORDER)}>
@@ -1392,6 +1457,23 @@ function BoardGroup({
                             onSave={(next) => leadBoardsService.updateRow(row.id, { nome: next })}
                             className="bg-transparent px-2.5 py-1.5 text-sm font-normal text-foreground"
                           />
+                          {row.tubarao && (
+                            <span
+                              title="Lead de Tubarão"
+                              className="mr-1.5 shrink-0 rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300"
+                            >
+                              TUBARÃO
+                            </span>
+                          )}
+                          {row.iaAtiva && (
+                            <span
+                              title={`A IA Luiza está com esta lead${row.iaStatus ? `: ${row.iaStatus}` : ''}${
+                                desdeQuando(row.iaAtualizadoEm) ? ` (${desdeQuando(row.iaAtualizadoEm)})` : ''}`}
+                              className="mr-1.5 max-w-[11rem] shrink-0 truncate rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
+                            >
+                              {row.iaStatus || 'com a Luiza'}
+                            </span>
+                          )}
                           {origemMostraSelo(row.origem) && (
                             <span
                               title={`Origem: ${rotuloDaOrigem(row.origem)}`}
@@ -1677,6 +1759,7 @@ export function LeadBoardsView({ page, tituloDaTela, aoLadoDoTitulo }: LeadBoard
   }, [allRows, boards])
   const [search, setSearch] = React.useState('')
   const [sdrFilter, setSdrFilter] = React.useState<string | null>(null)
+  const [marcaFilter, setMarcaFilter] = React.useState<MarcaDoLead | null>(null)
   const [prioridadeEscolhida, setPrioridadeEscolhida] = React.useState<string | null>(null)
   // Só vale em Novos Leads: trocando de aba, o filtro não esconde lead de outro quadro.
   const prioridadeFilter = page === 'novos_leads' ? prioridadeEscolhida : null
@@ -1829,9 +1912,9 @@ export function LeadBoardsView({ page, tituloDaTela, aoLadoDoTitulo }: LeadBoard
 
   const visibleRows = React.useMemo(
     () => pageRows.filter((r) =>
-      matchesSearch(r, search) && (!sdrFilter || r.sdr === sdrFilter) && passaNaPrioridade(r.prioridade, prioridadeFilter) && matchesLeadFilters(r, filterRules),
+      matchesSearch(r, search) && (!sdrFilter || r.sdr === sdrFilter) && passaNaMarca(r, marcaFilter) && passaNaPrioridade(r.prioridade, prioridadeFilter) && matchesLeadFilters(r, filterRules),
     ),
-    [pageRows, search, sdrFilter, prioridadeFilter, filterRules],
+    [pageRows, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules],
   )
   const visibleCount = visibleRows.length
 
@@ -1998,6 +2081,9 @@ export function LeadBoardsView({ page, tituloDaTela, aoLadoDoTitulo }: LeadBoard
               )}
               {/* CRM ARTHUR e CRM LUIS CLOSER: sem o filtro de SDR/Closer (pedido de 12/11). */}
               {!crmDoSuporte && page !== 'crm-arthur' && page !== 'crm-luis-closer' && <SdrFilterButton value={sdrFilter} onChange={setSdrFilter} rotulo="SDR" />}
+              {/* Tubarão e "com a Luiza": as duas perguntas do dia a dia, a um clique. Fora do CRM do suporte, que
+                  não tem nem lead de Tubarão nem a Luiza. */}
+              {!crmDoSuporte && <MarcaFilterButton value={marcaFilter} onChange={setMarcaFilter} />}
               </>
               )}
               {/* Novos Leads: sem o Filtro (pedido de 12/11); só o seletor de Prioridade. */}
@@ -2054,6 +2140,7 @@ export function LeadBoardsView({ page, tituloDaTela, aoLadoDoTitulo }: LeadBoard
                       allBoards={boards}
                       search={search}
                       sdrFilter={sdrFilter}
+                      marcaFilter={marcaFilter}
                       prioridadeFilter={prioridadeFilter}
                       filterRules={filterRules}
                       focusRowId={focusRowId}

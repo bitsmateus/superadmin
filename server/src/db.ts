@@ -2243,6 +2243,19 @@ END; $$`);
   await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS espelho_origens_extras UUID[] NOT NULL DEFAULT '{}'`);
   await pool.query(`CREATE INDEX IF NOT EXISTS lead_rows_espelho_extras_idx ON lead_rows USING GIN (espelho_origens_extras)`);
 
+  // Lead "de Tubarão" (DDD 48 ou Tipo começando com "tubarao"): até agora ficava reconhecida por morar na aba
+  // CRM TUBARAO; agora é uma marca no próprio card, pra ela poder viver no CRM LUIS ATUALIZADO junto das outras.
+  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS tubarao BOOLEAN NOT NULL DEFAULT false`);
+  // Só os marcados interessam (60 de ~3.400), então o índice é parcial.
+  await pool.query(`CREATE INDEX IF NOT EXISTS lead_rows_tubarao_idx ON lead_rows (tubarao) WHERE tubarao`);
+
+  // O que a IA Luiza está fazendo com a lead AGORA, pra tela mostrar sem precisar abrir o histórico. Quem grava é o
+  // n8n (API de integração): o app só lê. Nenhuma regra de atendimento mora aqui — quando a Luiza para (atendente no
+  // ticket, lead em fila, Luis trabalhando o card) é o n8n que decide e manda `ia_ativa: false`.
+  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS ia_ativa BOOLEAN NOT NULL DEFAULT false`);
+  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS ia_status TEXT NOT NULL DEFAULT ''`);
+  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS ia_atualizado_em TIMESTAMPTZ`);
+
   // Reunião agendada pela IA Luiza é sempre pelo WhatsApp Comercial: as que ficaram com o "Agendado por" vazio (o n8n
   // não preenche) ganham esse canal. Idempotente: o que já tem canal não muda.
   {
@@ -2341,34 +2354,10 @@ END; $$`);
     }
   }
 
-  // CRM OUTBOUND (pedido de 11/11): uma aba dentro da tela do CRM ARTHUR, ao lado do CRM IA LUIZA (ver lib/abasJuntas.ts),
-  // com os mesmos quadros e etiquetas do CRM ARTHUR, sem nenhum lead — igual ao "Duplicar" das abas. Só na primeira
-  // vez: se a aba já existe (mesmo arquivada ou com quadros mexidos), não toca em nada. O quadro de Vendas (is_vendas)
-  // é único no sistema e fica de fora.
-  {
-    const { rows: arthur } = await pool.query(`SELECT 1 FROM lead_pages WHERE id = 'crm-arthur'`);
-    if (arthur.length) {
-      const { rows: criou } = await pool.query(
-        `INSERT INTO lead_pages (id, name, position, section)
-         SELECT 'crm-outbound', 'CRM TUBARAO', COALESCE(MAX(position), -1) + 1, 'comercial' FROM lead_pages
-         ON CONFLICT (id) DO NOTHING RETURNING id`);
-      if (criou.length) {
-        await pool.query(
-          `INSERT INTO lead_boards (name, color, page, position, is_contrato)
-           SELECT name, color, 'crm-outbound', position, is_contrato FROM lead_boards
-           WHERE page = 'crm-arthur' AND is_vendas = false ORDER BY position`);
-        await pool.query(
-          `INSERT INTO lead_labels (field, name, color, position, page_id)
-           SELECT field, name, color, position, 'crm-outbound' FROM lead_labels
-           WHERE page_id = 'crm-arthur' AND field != 'sdr'`);
-        console.log('[crm-outbound] aba criada com os quadros e etiquetas do CRM ARTHUR');
-      }
-    }
-  }
-
-  // CRM OUTBOUND virou CRM TUBARAO (pedido de 13/11). Só o nome: o id continua crm-outbound (cards, acesso e cópia pro
-  // closer não mudam). Só troca se ainda está com o nome antigo — se alguém renomear pela tela depois, fica o novo.
-  await pool.query(`UPDATE lead_pages SET name = 'CRM TUBARAO' WHERE id = 'crm-outbound' AND name = 'CRM OUTBOUND'`);
+  // A aba CRM TUBARAO (id crm-outbound, criada em 11/11 e renomeada em 13/11) NÃO é mais criada aqui: ela vai ser
+  // juntada dentro do CRM LUIS ATUALIZADO, e o lead de Tubarão passa a ser a marca `tubarao` no card. O bootstrap que
+  // criava a aba saiu de propósito — se ele ficasse, a aba voltaria no deploy seguinte ao arquivamento dela. Enquanto a
+  // junção não for executada, a aba continua existindo no banco e funcionando como sempre.
 
   // Rogerio Paim (pedido de 11/11): estava em Follow-up Propostas desde antes da régua do n8n, então a régua nunca pegou
   // ele, e a caixinha "mandar pro Follow-up" do popup não mexe em quem já está lá. Uma vez só: o card principal (o que a
@@ -2469,6 +2458,16 @@ END; $$`);
   )`);
   // O resultado da execução (contagens, conferência, nomes das tabelas de backup), pra tela mostrar depois.
   await pool.query(`ALTER TABLE crm_consolidacao ADD COLUMN IF NOT EXISTS resultado JSONB`);
+
+  // Junção do CRM TUBARAO dentro do CRM LUIS ATUALIZADO: a execução grava a linha, e é ela que liga o atalho da API
+  // (`quadro=crm-outbound` passa a valer como CRM LUIS ATUALIZADO + tubarao=true — ver lib/juncaoTubarao.ts). Vazia =
+  // o CRM TUBARAO continua existindo como aba e a Luiza segue lendo e gravando nele, como sempre.
+  await pool.query(`CREATE TABLE IF NOT EXISTS crm_tubarao_juncao (
+    id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+    executada_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    por TEXT NOT NULL DEFAULT '',
+    resultado JSONB
+  )`);
 
   // Rotina do dia (checklist do botão "Rotina" no CRM do SDR e do closer, ver routes/rotina.ts e lib/rotina.ts). A
   // rotina é da aba (crm-arthur, crm-luis-closer): quem marca é o dono da aba, pelo nome (a mesma regra do sininho).

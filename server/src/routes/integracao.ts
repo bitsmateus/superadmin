@@ -7,6 +7,8 @@ import {
   sincronizarContagemNotas, statusDoQuadro, syncCopiaDaIa, syncEspelhoReuniaoAgendada,
 } from './leadBoards.js';
 import { saoAbasJuntas } from '../lib/abasJuntas.js';
+import { normalizaNome } from '../lib/normalizaNome.js';
+import { PAGINA_DO_TUBARAO_AGORA, pedeOTubarao, tubaraoJuntado } from '../lib/juncaoTubarao.js';
 import { preencherSdrDaAba } from '../lib/sdrDaAba.js';
 import { avisarAgendamentoNoGrupo } from '../jobs/avisoAgendamento.js';
 import { agendamentoParaIso } from '../lib/reuniaoResultado.js';
@@ -14,7 +16,7 @@ import { criarNotificacao, lerNotificacaoDaIntegracao } from '../lib/notificacoe
 import { CANAL_DA_LUIZA } from '../lib/resumoAgendamentos.js';
 import { CAMPOS_DA_LINHA_DO_TEMPO, ehCampoDaLinhaDoTempo, registrarMudancaDeCampo } from '../lib/linhaDoTempo.js';
 import {
-  chaveTelefone, chaveValida, colunasQueCasam, compararAchadosPorTelefone, mesmoTelefone, montarEtiquetas,
+  chaveTelefone, chaveValida, colunasQueCasam, compararAchadosPorTelefone, mesmoTelefone, montarEtiquetas, parseBool,
   parseDataIntegracao, resolverEtiquetas, resolverQuadro, rotuloDaOrigem, telefoneComDdi, textoDaNota, textoParaHtml,
   validarCriacaoIntegracao, validarPatchIntegracao, type OpcoesEtiqueta,
 } from '../lib/integracaoCards.js';
@@ -44,6 +46,7 @@ interface CardRow {
   dor_cliente: string; numero_atendentes: string; entrou_coluna_em: Date | string | null;
   origem: string; nicho: string; ticket_nx: string;
   regua: string; regua_etapa: string; regua_ultimo_envio_em: string | null; regua_status: string; optout: boolean;
+  tubarao: boolean; ia_ativa: boolean; ia_status: string; ia_atualizado_em: string | null;
   tipo: string; dia_contato: string; ligacao: string; followup: string; disparo: string;
   coluna_id: string; coluna: string; quadro_id: string; quadro: string;
   agendamento: string;
@@ -53,6 +56,7 @@ interface CardRow {
 const SELECT_CARD = `
   SELECT r.id, r.nome, r.empresa, r.telefone, r.status, r.sdr, r.dor_cliente, r.numero_atendentes,
          r.entrou_coluna_em, r.regua, r.regua_etapa, r.regua_ultimo_envio_em, r.regua_status, r.optout,
+         r.tubarao, r.ia_ativa, r.ia_status, r.ia_atualizado_em,
          r.tipo, r.dia_contato, r.ligacao, r.followup, r.disparo,
          r.origem, r.nicho, r.ticket_nx, r.agendamento,
          (SELECT json_build_object('resultado', rr.resultado, 'agendamento', rr.agendamento, 'proxima_etapa', rr.proxima_etapa,
@@ -103,6 +107,12 @@ function cardParaApi(r: CardRow, opcoes: OpcoesPorAba) {
     regua_ultimo_envio_em: r.regua_ultimo_envio_em,
     regua_status: r.regua_status,
     optout: r.optout,
+    // Lead "de Tubarão": antes dava pra saber pelo quadro ser o CRM TUBARAO; agora é esta marca no card.
+    tubarao: r.tubarao,
+    // O que a Luiza está fazendo com a lead agora (quem grava é o n8n; o app só mostra).
+    ia_ativa: r.ia_ativa,
+    ia_status: r.ia_status,
+    ia_atualizado_em: r.ia_atualizado_em,
     sdr: r.sdr,
     dor_cliente: r.dor_cliente,
     numero_atendentes: r.numero_atendentes,
@@ -197,10 +207,21 @@ async function anotar(cardId: string, texto: string): Promise<void> {
   await sincronizarContagemNotas(canonico);
 }
 
-/** Quadro (aba) pelo id/slug ou nome. Só abas não arquivadas. */
-async function acharQuadro(pedido: unknown): Promise<{ id?: string; nome?: string; erro?: string }> {
+/**
+ * Quadro (aba) pelo id/slug ou nome. Só abas não arquivadas.
+ *
+ * Rede de segurança do Tubarão: DEPOIS da junção, pedir "crm-outbound" (ou "CRM TUBARAO") vale como o CRM LUIS
+ * ATUALIZADO + lead de Tubarão — a aba já não existe, e sem isto todo fluxo do n8n que ainda usa o id antigo
+ * responderia 400. ANTES da junção o atalho fica desligado de propósito: a aba existe, a Luiza lê e grava nela, e
+ * traduzir o id ali pararia o Tubarão. `tubarao` diz se quem chamou precisa filtrar/marcar a lead.
+ */
+async function acharQuadro(pedido: unknown): Promise<{ id?: string; nome?: string; tubarao?: boolean; erro?: string }> {
   const quadros = await query<{ id: string; name: string }>('SELECT id, name FROM lead_pages WHERE archived_at IS NULL');
   const r = resolverQuadro(quadros, pedido);
+  if (!r.id && pedeOTubarao(pedido) && (await tubaraoJuntado())) {
+    const destino = quadros.find((q) => q.id === PAGINA_DO_TUBARAO_AGORA);
+    if (destino) return { id: destino.id, nome: destino.name, tubarao: true };
+  }
   return r.id ? { id: r.id, nome: quadros.find((q) => q.id === r.id)?.name } : { erro: r.erro };
 }
 
@@ -219,15 +240,23 @@ export async function integracaoRoutes(app: FastifyInstance) {
   // GET /api/integracao/cards?coluna=NOME&board_id=UUID&quadro=ID_OU_NOME&entrou_depois=DATA&limite=N
   // Lista os cards da coluna em TODOS os quadros (ou só no `quadro` pedido). Fora da lista: cards excluídos, cópias do espelho
   // do closer e da aba Vendas (senão o mesmo telefone receberia a régua duas vezes) e quadros arquivados.
-  app.get<{ Querystring: { coluna?: string; board_id?: string; quadro?: string; entrou_depois?: string; limite?: string } }>(
+  app.get<{ Querystring: { coluna?: string; board_id?: string; quadro?: string; entrou_depois?: string; limite?: string; tubarao?: string } }>(
     '/api/integracao/cards',
     async (req, reply) => {
       const { coluna, board_id, entrou_depois } = req.query;
       let quadroId: string | null = null;
+      // Só leads de Tubarão (?tubarao=1), só as outras (?tubarao=0), ou todas (sem o filtro). Pedir o quadro antigo
+      // do Tubarão depois da junção já liga o filtro: o pedido era pela aba dele.
+      let soTubarao: boolean | null = null;
+      if (req.query.tubarao !== undefined && req.query.tubarao !== '') {
+        soTubarao = parseBool(req.query.tubarao);
+        if (soTubarao === null) return reply.status(400).send({ message: '"tubarao" deve ser 1/0 (ou true/false).' });
+      }
       if (req.query.quadro !== undefined) {
         const q = await acharQuadro(req.query.quadro);
         if (q.erro) return reply.status(400).send({ message: q.erro });
         quadroId = q.id!;
+        if (q.tubarao) soTubarao = true;
       }
       if (!coluna?.trim() && !board_id) return reply.status(400).send({ message: 'Informe "coluna" (nome) e/ou "board_id".' });
       if (board_id && !UUID.test(board_id)) return reply.status(400).send({ message: '"board_id" deve ser um UUID.' });
@@ -251,9 +280,10 @@ export async function integracaoRoutes(app: FastifyInstance) {
         `${SELECT_CARD}
          WHERE r.deleted_at IS NULL AND r.espelho_origem_id IS NULL AND r.copia_ia_origem_id IS NULL AND r.venda_origem_id IS NULL
            AND r.board_id = ANY($1) AND ($2::timestamptz IS NULL OR r.entrou_coluna_em > $2)
+           AND ($4::boolean IS NULL OR r.tubarao = $4)
          ORDER BY r.entrou_coluna_em ASC NULLS LAST, r.created_at ASC
          LIMIT $3`,
-        [ids, depois ? depois.toISOString() : null, limite]
+        [ids, depois ? depois.toISOString() : null, limite, soTubarao]
       );
       const opcoes = await carregarOpcoesEtiqueta();
       return rows.map((r) => cardParaApi(r, opcoes));
@@ -263,14 +293,20 @@ export async function integracaoRoutes(app: FastifyInstance) {
   // GET /api/integracao/cards/telefone/:numero?quadro=ID_OU_NOME — com/sem 55, com/sem o 9.
   // Se houver mais de um card com o número, devolve o original mais recente e lista os demais. Com `quadro`, só
   // os cards daquele quadro.
-  app.get<{ Params: { numero: string }; Querystring: { quadro?: string } }>('/api/integracao/cards/telefone/:numero', async (req, reply) => {
+  app.get<{ Params: { numero: string }; Querystring: { quadro?: string; tubarao?: string } }>('/api/integracao/cards/telefone/:numero', async (req, reply) => {
     const chave = chaveTelefone(req.params.numero);
     if (!chave) return reply.status(400).send({ message: 'Telefone inválido: informe DDD + número.' });
     let quadroId: string | null = null;
+    let soTubarao: boolean | null = null;
+    if (req.query.tubarao !== undefined && req.query.tubarao !== '') {
+      soTubarao = parseBool(req.query.tubarao);
+      if (soTubarao === null) return reply.status(400).send({ message: '"tubarao" deve ser 1/0 (ou true/false).' });
+    }
     if (req.query.quadro !== undefined) {
       const q = await acharQuadro(req.query.quadro);
       if (q.erro) return reply.status(400).send({ message: q.erro });
       quadroId = q.id!;
+      if (q.tubarao) soTubarao = true;
     }
     const candidatos = await query<CardRow & { espelho_origem_id: string | null; copia_ia_origem_id: string | null; venda_origem_id: string | null }>(
       `${SELECT_CARD.replace('SELECT r.id,', 'SELECT r.espelho_origem_id, r.copia_ia_origem_id, r.venda_origem_id, r.id,')}
@@ -280,7 +316,8 @@ export async function integracaoRoutes(app: FastifyInstance) {
     );
     // entrou_coluna_em chega como Date (ou null): ordenar por timestamp, não por texto.
     const achados = candidatos
-      .filter((c) => mesmoTelefone(c.telefone, req.params.numero) && (!quadroId || c.quadro_id === quadroId))
+      .filter((c) => mesmoTelefone(c.telefone, req.params.numero) && (!quadroId || c.quadro_id === quadroId)
+        && (soTubarao === null || c.tubarao === soTubarao))
       .map((c) => ({ ...c, copia: !!(c.espelho_origem_id || c.copia_ia_origem_id || c.venda_origem_id) }))
       .sort(compararAchadosPorTelefone);
     if (!achados.length) return reply.status(404).send({ message: 'Nenhum card com esse telefone.' });
@@ -305,10 +342,15 @@ export async function integracaoRoutes(app: FastifyInstance) {
   app.post<{ Body: unknown }>('/api/integracao/cards', async (req, reply) => {
     const v = validarCriacaoIntegracao(req.body);
     let quadro: { id: string; nome: string } | null = null;
+    // Pediu o quadro antigo do Tubarão (só vale depois da junção): o card nasce no CRM LUIS ATUALIZADO já marcado.
+    let nasceTubarao = false;
     if (v.quadro) {
       const q = await acharQuadro(v.quadro);
       if (q.erro) v.erros.push(q.erro);
-      else quadro = { id: q.id!, nome: q.nome ?? q.id! };
+      else {
+        quadro = { id: q.id!, nome: q.nome ?? q.id! };
+        nasceTubarao = !!q.tubarao;
+      }
     }
     let coluna: { id: string; name: string } | null = null;
     if (quadro) {
@@ -367,7 +409,12 @@ export async function integracaoRoutes(app: FastifyInstance) {
       const { rows: [{ max }] } = await client.query<{ max: number | null }>(
         'SELECT MAX(position) AS max FROM lead_rows WHERE board_id = $1', [coluna!.id]);
       // Nomes de coluna vêm da lista fixa do validador (nunca do cliente) — seguro interpolar.
-      const campos: Record<string, unknown> = { ...v.campos, board_id: coluna!.id, status, position: (max ?? -1) + 1, sdr: '' };
+      const campos: Record<string, unknown> = {
+        ...v.campos, ...v.booleanos, board_id: coluna!.id, status, position: (max ?? -1) + 1, sdr: '',
+        ...(nasceTubarao ? { tubarao: true } : {}),
+      };
+      // Mexeu no que a Luiza está fazendo sem dizer quando: o relógio é o do servidor, pra data nunca mentir.
+      if (('ia_ativa' in campos || 'ia_status' in campos) && !('ia_atualizado_em' in campos)) campos.ia_atualizado_em = new Date().toISOString();
       const chaves = Object.keys(campos);
       const { rows: [novo] } = await client.query<{ id: string }>(
         `INSERT INTO lead_rows (${chaves.join(', ')}) VALUES (${chaves.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
@@ -427,9 +474,13 @@ export async function integracaoRoutes(app: FastifyInstance) {
     // "quadro" diferente do atual = mudar de quadro: a "coluna" (nome) passa a ser obrigatória e é procurada no quadro
     // de destino. Igual ao atual (ou ausente), nada muda no comportamento de antes.
     let quadroNovo: { id: string; nome: string } | null = null;
+    // Pediu o quadro antigo do Tubarão (só resolve depois da junção): a lead fica marcada, e o destino é o CRM LUIS
+    // ATUALIZADO — que pode ser o quadro onde o card já está, e aí só a marca entra.
+    let marcaTubarao = false;
     if (v.quadro !== undefined) {
       const q = await acharQuadro(v.quadro);
       if (q.erro) return reply.status(400).send({ message: q.erro });
+      marcaTubarao = !!q.tubarao;
       // Card do CRM TUBARAO fica no CRM TUBARAO (pedido de 13/11): pedido de outro quadro vira "a coluna de mesmo nome
       // dentro do Tubarão".
       if (q.id !== atual.page && atual.page !== PAGINA_TUBARAO) {
@@ -489,6 +540,9 @@ export async function integracaoRoutes(app: FastifyInstance) {
     const moveu = destino !== null && destino !== atual.board_id;
 
     const campos: Record<string, unknown> = { ...v.campos };
+    if (marcaTubarao) campos.tubarao = true;
+    // Mexeu no que a Luiza está fazendo sem dizer quando: o relógio é o do servidor, pra data nunca mentir.
+    if (('ia_ativa' in campos || 'ia_status' in campos) && !('ia_atualizado_em' in campos)) campos.ia_atualizado_em = new Date().toISOString();
     // Etiquetas por nome ({"Disparo":"D7"}): só aceita as que já existem na aba — nunca cria. Status e SDR
     // também são colunas de etiqueta, mas têm campo próprio no PATCH; pedir os dois é ambíguo.
     const opcoes = await carregarOpcoesEtiqueta();
@@ -565,7 +619,11 @@ export async function integracaoRoutes(app: FastifyInstance) {
     // dele, a IA não vira dona (antes essa fase vivia no CRM do closer, que ela não pegava).
     const eraDoCloser = atual.page === PAGINA_UNIFICADA && await crmConsolidado()
       && etapaDoCloser((await queryOne<{ name: string }>('SELECT name FROM lead_boards WHERE id = $1', [atual.board_id]))?.name);
-    if ((moveu || 'status' in campos) && !('sdr' in campos) && !eraDoCloser) await donoViraALuiza(id, atual.page);
+    // O n8n manda o `sdr` no corpo mesmo quando não muda nada, e um valor igual ao que já está não é uma decisão de
+    // quem chamou: o SDR do corpo só manda quando é DIFERENTE do atual (aí alguém quis outro dono de propósito).
+    const sdrDoCorpo = 'sdr' in campos ? String(campos.sdr ?? '').trim() : null;
+    const pediuOutroSdr = sdrDoCorpo !== null && normalizaNome(sdrDoCorpo) !== normalizaNome(atual.sdr ?? '');
+    if ((moveu || 'status' in campos) && !pediuOutroSdr && !eraDoCloser) await donoViraALuiza(id, atual.page);
     // Espelho do closer: igual à tela, quando a coluna ou o status mudou.
     if (moveu || 'status' in campos) await espelharSeReuniaoAgendada(id);
     // SDR virou "IA Luiza" num CRM de outro SDR: ganha a cópia no CRM IA LUIZA (ou perde, se desmarcar).

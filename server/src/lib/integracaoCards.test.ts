@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   compararAchadosPorTelefone, normalizarOrigem, resolverQuadro, textoDaNota, validarCriacaoIntegracao,
   chaveValida, colunasQueCasam, mesmoTelefone, montarEtiquetas, resolverEtiquetas, parseDataIntegracao, telefoneComDdi, textoParaHtml, validarPatchIntegracao,
+  LIMITE_IA_STATUS,
 } from './integracaoCards.js';
 
 test('telefoneComDdi: só dígitos e com 55', () => {
@@ -199,4 +200,40 @@ test('validarPatchIntegracao: quadro (mover de quadro)', () => {
   assert.match(validarPatchIntegracao({ quadro: '' }).erro ?? '', /quadro/);
   assert.match(validarPatchIntegracao({ quadro: 123 }).erro ?? '', /quadro/);
   assert.match(validarPatchIntegracao({ quadro: 'crm-arthur', board_id: '00000000-0000-0000-0000-000000000000' }).erro ?? '', /board_id/);
+});
+
+test('validarPatchIntegracao: tubarao e ia_ativa aceitam true/false e "sim"/"não"', () => {
+  assert.deepEqual(validarPatchIntegracao({ tubarao: true }).campos, { tubarao: true });
+  assert.deepEqual(validarPatchIntegracao({ tubarao: 'sim' }).campos, { tubarao: true });
+  assert.deepEqual(validarPatchIntegracao({ ia_ativa: 'nao' }).campos, { ia_ativa: false });
+  assert.deepEqual(validarPatchIntegracao({ ia_ativa: 0 }).campos, { ia_ativa: false });
+  assert.match(validarPatchIntegracao({ tubarao: 'talvez' }).erro ?? '', /true\/false/);
+});
+
+test('validarPatchIntegracao: ia_status é cortado, não recusado (é rótulo de tela)', () => {
+  assert.deepEqual(validarPatchIntegracao({ ia_status: '  atendendo  ' }).campos, { ia_status: 'atendendo' });
+  assert.deepEqual(validarPatchIntegracao({ ia_status: null }).campos, { ia_status: '' });
+  const longo = validarPatchIntegracao({ ia_status: 'x'.repeat(200) });
+  assert.equal(longo.erro, undefined);
+  assert.equal(String(longo.campos.ia_status).length, LIMITE_IA_STATUS);
+  assert.match(validarPatchIntegracao({ ia_status: 42 }).erro ?? '', /texto/);
+});
+
+test('validarPatchIntegracao: ia_atualizado_em aceita ISO e vazio; data torta é erro', () => {
+  assert.equal(validarPatchIntegracao({ ia_atualizado_em: '2026-11-30T09:14:22-03:00' }).campos.ia_atualizado_em,
+    new Date('2026-11-30T09:14:22-03:00').toISOString());
+  assert.deepEqual(validarPatchIntegracao({ ia_atualizado_em: null }).campos, { ia_atualizado_em: null });
+  assert.match(validarPatchIntegracao({ ia_atualizado_em: 'ontem' }).erro ?? '', /data ISO/);
+});
+
+test('validarCriacaoIntegracao: campos novos entram (booleanos separados do texto)', () => {
+  const v = validarCriacaoIntegracao({
+    quadro: 'crm-arthur', nome: 'Lead', telefone: '48999887766',
+    tubarao: 'sim', ia_ativa: true, ia_status: 'atendendo',
+  });
+  assert.deepEqual(v.erros, []);
+  assert.deepEqual(v.booleanos, { tubarao: true, ia_ativa: true });
+  assert.equal(v.campos.ia_status, 'atendendo');
+  // Campo torto continua sendo erro: typo não passa calado.
+  assert.ok(validarCriacaoIntegracao({ quadro: 'x', nome: 'y', telefone: '48999887766', tubarões: true }).erros.length);
 });

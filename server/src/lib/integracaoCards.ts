@@ -95,6 +95,12 @@ export function parseDataIntegracao(raw: unknown): Date | null {
 export const REGUAS = ['', 'disparo', 'proposta'] as const;
 export const REGUA_STATUS = ['', 'ativa', 'respondeu', 'encerrada', 'optout'] as const;
 
+/** Tamanho do `ia_status` ("atendendo", "cadência 3º dia", "parada: atendente no ticket"). Texto maior é cortado,
+ * não recusado: é um rótulo pra tela, e derrubar o PATCH da Luiza por causa dele seria pior. */
+export const LIMITE_IA_STATUS = 60;
+/** Campos booleanos do card que a API aceita (o `optout` tem regra própria e fica de fora). */
+const CAMPOS_BOOL = ['tubarao', 'ia_ativa'];
+
 /** Campos de texto aceitos: nome na API -> coluna em lead_rows (com apelidos curtos). */
 const CAMPOS_TEXTO: Record<string, string> = {
   nome: 'nome',
@@ -149,7 +155,7 @@ export interface PatchValidado {
   erro?: string;
 }
 
-function parseBool(v: unknown): boolean | null {
+export function parseBool(v: unknown): boolean | null {
   if (typeof v === 'boolean') return v;
   if (v === 1 || v === 0) return v === 1;
   if (typeof v === 'string') {
@@ -215,6 +221,20 @@ export function validarPatchIntegracao(body: unknown): PatchValidado {
       const v = parseBool(valor);
       if (v === null) return { ...out, erro: '"optout" deve ser true/false (ou "sim"/"não").' };
       out.campos[chave] = v;
+    } else if (CAMPOS_BOOL.includes(chave)) {
+      const v = parseBool(valor);
+      if (v === null) return { ...out, erro: `"${chave}" deve ser true/false (ou "sim"/"não").` };
+      out.campos[chave] = v;
+    } else if (chave === 'ia_status') {
+      if (valor !== null && typeof valor !== 'string') return { ...out, erro: '"ia_status" deve ser texto.' };
+      out.campos.ia_status = (valor ?? '').trim().slice(0, LIMITE_IA_STATUS);
+    } else if (chave === 'ia_atualizado_em') {
+      if (valor === null || valor === '') out.campos[chave] = null;
+      else {
+        const d = parseDataIntegracao(valor);
+        if (!d) return { ...out, erro: '"ia_atualizado_em" deve ser uma data ISO válida.' };
+        out.campos[chave] = d.toISOString();
+      }
     } else {
       return { ...out, erro: `Campo não permitido: "${chave}".` };
     }
@@ -307,6 +327,8 @@ export interface CriacaoValidada {
   coluna?: string;
   /** coluna em lead_rows -> valor (já com o telefone normalizado) */
   campos: Record<string, string>;
+  /** coluna em lead_rows -> true/false (tubarao, ia_ativa): separado porque `campos` é só texto */
+  booleanos: Record<string, boolean>;
   /** sdr pedido pelo corpo (só vale se a aba não tiver SDR dono) */
   sdr?: string;
   /** descricao/email: vão na Atualização de criação do card */
@@ -316,7 +338,7 @@ export interface CriacaoValidada {
 
 /** Valida o corpo do POST /cards. Junta todos os problemas numa lista (400 único). */
 export function validarCriacaoIntegracao(body: unknown): CriacaoValidada {
-  const out: CriacaoValidada = { quadro: '', campos: {}, nota: {}, erros: [] };
+  const out: CriacaoValidada = { quadro: '', campos: {}, booleanos: {}, nota: {}, erros: [] };
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ...out, erros: ['Corpo inválido: envie um objeto JSON.'] };
   const b = body as Record<string, unknown>;
   for (const [chave, valor] of Object.entries(b)) {
@@ -339,6 +361,17 @@ export function validarCriacaoIntegracao(body: unknown): CriacaoValidada {
     } else if (chave === 'sdr') {
       if (valor !== null && typeof valor !== 'string') out.erros.push('"sdr" deve ser texto.');
       else if (typeof valor === 'string' && valor.trim()) out.sdr = valor.trim();
+    } else if (CAMPOS_BOOL.includes(chave)) {
+      const v = parseBool(valor);
+      if (v === null) out.erros.push(`"${chave}" deve ser true/false (ou "sim"/"não").`);
+      else out.booleanos[chave] = v;
+    } else if (chave === 'ia_status') {
+      if (valor !== null && typeof valor !== 'string') out.erros.push('"ia_status" deve ser texto.');
+      else out.campos.ia_status = (valor ?? '').trim().slice(0, LIMITE_IA_STATUS);
+    } else if (chave === 'ia_atualizado_em') {
+      const d = valor === null || valor === '' ? null : parseDataIntegracao(valor);
+      if (valor !== null && valor !== '' && !d) out.erros.push('"ia_atualizado_em" deve ser uma data ISO válida.');
+      else if (d) out.campos.ia_atualizado_em = d.toISOString();
     } else if (chave in CAMPOS_TEXTO && !['status', 'agendamento', 'retornar', 'regua_etapa', 'valor_mrr', 'mrr', 'valor_implementacao', 'implementacao'].includes(chave)) {
       if (valor !== null && typeof valor !== 'string' && typeof valor !== 'number') out.erros.push(`"${chave}" deve ser texto ou número.`);
       else out.campos[CAMPOS_TEXTO[chave]] = valor === null ? '' : String(valor).trim();

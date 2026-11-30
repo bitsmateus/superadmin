@@ -56,9 +56,15 @@ export function DatePickerField({ value, onChange, className, placeholder = 'Sel
   const openPicker = () => {
     const rect = btnRef.current?.getBoundingClientRect()
     if (rect) {
-      const left = Math.min(rect.left, window.innerWidth - 300)
+      // No celular o calendário é maior (dias de 44px, ver abaixo), então ocupa mais largura e mais altura
+      // que no desktop — as duas contas de posição têm que usar o tamanho certo, senão ele abre pra fora
+      // da tela ou pro lado errado.
+      const celular = window.innerWidth < 640
+      const largura = Math.min(celular ? 336 : 288, window.innerWidth - 16)
+      const altura = celular ? 420 : 340
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - 8 - largura))
       const spaceBelow = window.innerHeight - rect.bottom
-      if (spaceBelow < 340 && rect.top > spaceBelow) {
+      if (spaceBelow < altura && rect.top > spaceBelow) {
         setCoords({ bottom: window.innerHeight - rect.top + 4, left })
       } else {
         setCoords({ top: rect.bottom + 4, left })
@@ -118,13 +124,15 @@ export function DatePickerField({ value, onChange, className, placeholder = 'Sel
             left: coords.left,
             ...(coords.top !== undefined ? { top: coords.top } : { bottom: coords.bottom }),
           }}
-          className="z-50 w-72 rounded-2xl border border-line bg-card p-3 shadow-2xl"
+          // 21rem no celular: é o que permite dia de 44px (7 × 44 = 308px) sem passar da borda da tela.
+          className="z-50 w-[21rem] max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-card p-3 shadow-2xl sm:w-72"
         >
           <div className="mb-1 flex items-center justify-between">
             <button
               type="button"
               onClick={prevMonth}
-              className="grid h-7 w-7 place-items-center rounded-full text-foreground/40 transition-colors hover:bg-elevate/[0.08] hover:text-foreground/70"
+              aria-label="Mês anterior"
+              className="grid h-11 w-11 place-items-center rounded-full text-foreground/40 transition-colors hover:bg-elevate/[0.08] hover:text-foreground/70 sm:h-7 sm:w-7"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -132,7 +140,8 @@ export function DatePickerField({ value, onChange, className, placeholder = 'Sel
             <button
               type="button"
               onClick={nextMonth}
-              className="grid h-7 w-7 place-items-center rounded-full text-foreground/40 transition-colors hover:bg-elevate/[0.08] hover:text-foreground/70"
+              aria-label="Próximo mês"
+              className="grid h-11 w-11 place-items-center rounded-full text-foreground/40 transition-colors hover:bg-elevate/[0.08] hover:text-foreground/70 sm:h-7 sm:w-7"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -153,7 +162,8 @@ export function DatePickerField({ value, onChange, className, placeholder = 'Sel
                   type="button"
                   onClick={() => pickDay(d)}
                   className={cn(
-                    'mx-auto grid h-8 w-8 place-items-center rounded-full text-xs transition-colors',
+                    // 44px no celular (o mínimo pra acertar o dia com o dedo), 32px do sm pra cima.
+                    'mx-auto grid h-11 w-11 place-items-center rounded-full text-sm transition-colors sm:h-8 sm:w-8 sm:text-xs',
                     !current && 'text-foreground/30 hover:bg-elevate/[0.04]',
                     current && !selected && 'text-foreground/70 hover:bg-accent/10',
                     selected && 'bg-accent font-semibold text-white',
@@ -170,14 +180,14 @@ export function DatePickerField({ value, onChange, className, placeholder = 'Sel
             <button
               type="button"
               onClick={clear}
-              className="text-xs font-medium text-foreground/40 hover:text-danger"
+              className="toque-44 px-1 text-sm font-medium text-foreground/40 hover:text-danger sm:text-xs"
             >
               Limpar
             </button>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent/90"
+              className="rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent/90 sm:px-3 sm:py-1.5 sm:text-xs"
             >
               Fechar
             </button>

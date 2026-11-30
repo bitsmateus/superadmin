@@ -50,7 +50,9 @@ export function TodayStatCard({
         <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-xl', card.tone)}>{card.icon}</span>
         <div className="min-w-0 flex-1">
           <p className="text-xl font-bold leading-none text-foreground">{card.matches.length}</p>
-          <p className="mt-1 truncate text-[11px] text-foreground/50">{card.label}</p>
+          {/* No celular a grade é de 2 colunas e "Atrasados (não retornados)" não cabia numa linha: virava
+              "Atrasados (não …". Agora quebra em duas linhas em vez de cortar. */}
+          <p className="mt-1 text-[11px] leading-tight text-foreground/50 sm:truncate">{card.label}</p>
         </div>
       </button>
 

@@ -32,6 +32,7 @@ import {
   UserCircle2,
   X,
 } from 'lucide-react'
+import { useAreaVisivel } from '@/hooks/useAreaVisivel'
 import { Button } from '@/components/ui/Button'
 import { Tabs } from '@/components/ui/Tabs'
 import { EditableField } from '@/components/comercial/EditableField'
@@ -208,6 +209,8 @@ function FichaCadastroButton({ ficha, onOpenClient }: { ficha: FichaStatus | nul
 export function LeadDetailModal({ leadRowId, onClose, mostrarContrato, modoSimples, obrigatorio }: LeadDetailModalProps) {
   const [fichaClientId, setFichaClientId] = React.useState<string | null>(null)
   React.useEffect(() => { if (!leadRowId) setFichaClientId(null) }, [leadRowId])
+  // Enquanto a ficha está aberta, acompanha a área visível (teclado do iPhone) — ver useAreaVisivel.
+  useAreaVisivel(!!leadRowId)
 
   return (
     <>
@@ -275,15 +278,23 @@ function LeadDetailModalInner({
   if (!leadRowId || !row) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 animate-fade-in sm:p-4">
+    // Mesma regra do Modal comum: a ficha ocupa a ÁREA VISÍVEL (encolhe com o teclado) e, no celular, é tela
+    // cheia. Com `h-[calc(100dvh-1rem)]` o teclado do iPhone cobria o rodapé e o campo que estava sendo digitado.
+    <div
+      className="fixed inset-x-0 z-50 flex items-center justify-center animate-fade-in max-sm:p-0 sm:p-4"
+      style={{ top: 'var(--topo-visivel, 0px)', height: 'var(--altura-visivel, 100dvh)' }}
+    >
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={obrigatorio ? undefined : onClose} />
       <div
         role="dialog"
         aria-modal="true"
-        className="relative z-10 flex h-[calc(100dvh-1rem)] w-[min(96vw,1100px)] flex-col sm:h-[min(88vh,820px)] overflow-hidden rounded-2xl border border-line bg-card shadow-2xl animate-scale-in"
+        className="relative z-10 flex h-full w-full flex-col overflow-hidden border-line bg-card shadow-2xl animate-scale-in sm:h-[min(88vh,820px)] sm:w-[min(96vw,1100px)] sm:rounded-2xl sm:border"
       >
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3 sm:flex-nowrap sm:px-6 sm:py-4">
-          <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+        {/* No celular: linha 1 = nome + "X" (o X nunca sai da tela), linha 2 = as ações numa faixa que rola
+            de lado. Antes as ações ocupavam várias linhas e, com o teclado aberto numa tela de 375x330,
+            o cabeçalho sozinho comia quase toda a altura e sobrava um dedo de conteúdo. */}
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-3 pt-safe-mais sm:flex-nowrap sm:gap-x-4 sm:px-6 sm:py-4">
+          <div className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] sm:basis-auto">
             <EditableField
               value={row.nome}
               onSave={(next) => leadBoardsService.updateRow(row.id, { nome: next })}
@@ -294,7 +305,23 @@ function LeadDetailModalInner({
               in → {board?.name ?? '—'} Board
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {/* `shrink-0` aqui fazia a fileira manter a largura toda e vazar pela direita: "Excluir" saía pela
+              metade e o "X" de fechar ficava fora da tela. No celular ela ocupa a linha inteira e quebra. */}
+          {!obrigatorio && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar"
+              // sm:order-last mantém o X no canto direito no desktop, como sempre foi; no celular ele
+              // sobe pra primeira linha, ao lado do nome.
+              className="toque-44 shrink-0 rounded-md p-2 text-foreground/50 hover:bg-elevate/[0.06] hover:text-foreground focus-ring sm:order-last sm:p-1"
+            >
+              <X className="h-5 w-5 sm:h-4 sm:w-4" />
+            </button>
+          )}
+          {/* [&>*]:shrink-0 + nowrap: sem isso os botões apertam e o rótulo quebra em duas linhas
+              ("Ficha de / cadastro"), dobrando a altura do cabeçalho. Assim a faixa rola de lado. */}
+          <div className="flex w-full items-center gap-2 overflow-x-auto max-sm:pb-0.5 [&>*]:shrink-0 [&>*]:whitespace-nowrap sm:w-auto sm:shrink-0 sm:flex-wrap sm:justify-end sm:overflow-visible">
             {!modoSimples && !suporte && <FichaCadastroButton ficha={ficha} onOpenClient={onOpenFichaClient} />}
             {mostrarContrato && (
               <VerContratoButton contratoId={contratoDaVenda?.id ?? null} assinado={!!contratoDaVenda?.assinado} />
@@ -322,16 +349,6 @@ function LeadDetailModalInner({
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Excluir
-              </button>
-            )}
-            {!obrigatorio && (
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Fechar"
-                className="rounded-md p-1 text-foreground/50 hover:bg-elevate/[0.06] hover:text-foreground focus-ring"
-              >
-                <X className="h-4 w-4" />
               </button>
             )}
           </div>

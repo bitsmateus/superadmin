@@ -240,6 +240,30 @@ html {
 .bottom-safe-3 {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
 }
+/* Modal em tela cheia no celular: o cabeçalho (com o X) e o rodapé (com o botão de salvar) SOMAM a área
+   segura ao padding que já tinham — 0.75rem é o py-3 deles. Tem que somar, não substituir: `.pb-safe`
+   sozinha zeraria o padding em aparelho sem notch, e o botão ficaria colado na borda.
+   Só até 639px porque do `sm` pra cima o modal volta a ser caixa centralizada, longe das bordas. */
+@media (max-width: 639px) {
+  .pt-safe-mais {
+    padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  }
+  .pb-safe-mais {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Espaço que a barra do topo reserva pro botão flutuante do menu (4rem, o antigo pl-16). No iPhone deitado
+   o notch fica à esquerda e empurra o botão pra dentro (.left-safe-3) — sem somar a área segura aqui, o
+   botão passa por cima das migalhas.
+   Só até 1023px DE PROPÓSITO: no desktop o botão flutuante nem existe (a lateral é fixa) e quem manda é o
+   `lg:px-8` do Tailwind. Como esta regra está fora de @layer, ela ganharia do `lg:px-8` e empurraria a barra
+   do desktop 4rem pra dentro — por isso ela vive dentro do media query, que termina onde o `lg` começa. */
+@media (max-width: 1023px) {
+  .pl-menu {
+    padding-left: calc(env(safe-area-inset-left, 0px) + 4rem);
+  }
+}
 
 /* ALVO DE TOQUE de 44x44 (mínimo da Apple). Em vez de inflar o botão e quebrar o layout denso das
    tabelas, estica a ÁREA CLICÁVEL com um pseudo-elemento invisível centrado no controle. Aplicar com

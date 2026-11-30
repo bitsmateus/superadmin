@@ -137,7 +137,10 @@
 [data-skin='novo'] .shadow-glow { box-shadow: 0 0 0 1px rgba(79, 142, 247, 0.4), 0 8px 24px -8px rgba(79, 142, 247, 0.4); }
 [data-skin='novo'] .shadow-ringSoft { box-shadow: 0 0 0 4px rgba(79, 142, 247, 0.15); }
 
-/* ---------- Menu lateral vira um painel flutuante de vidro ---------- */
+/* ---------- Menu lateral vira um painel flutuante de vidro ----------
+   A gaveta agora é w-[260px] no celular e lg:w-[220px] no desktop: as duas classes entram nos seletores,
+   senão o painel de vidro sumia no telefone (o seletor aqui depende do NOME da classe). */
+[data-skin='novo'] aside.w-\[260px\],
 [data-skin='novo'] aside.w-\[220px\] {
   top: 12px;
   left: 12px;
@@ -150,6 +153,8 @@
 @media (min-width: 1024px) {
   [data-skin='novo'] main.lg\:pl-\[220px\] { padding-left: 244px; }
 }
+[data-skin='novo'] aside.w-\[260px\] a,
+[data-skin='novo'] aside.w-\[260px\] button,
 [data-skin='novo'] aside.w-\[220px\] a,
 [data-skin='novo'] aside.w-\[220px\] button { border-radius: 999px; }
 

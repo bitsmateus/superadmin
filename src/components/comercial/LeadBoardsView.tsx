@@ -113,8 +113,18 @@ function columnWidth(col: ColumnDef, columnWidths: Record<string, number>): numb
 
 const CHECKBOX_COL_WIDTH = 58
 
+/** Quantas linhas entram no DOM de cada vez (ver "CARREGA POR PARTES" em BoardGroup). */
+const LOTE_DE_LINHAS = 150
+
+/**
+ * As etiquetas que ficam ao lado do nome (TUBARÃO, origem, status da IA, SDR): mesmo tamanho de letra e mesma
+ * altura de linha do nome, pra linha ficar alinhada no meio em vez de uma marquinha solta embaixo do texto.
+ */
+const SELO_DO_NOME = 'rounded px-1.5 py-0.5 text-sm font-semibold leading-5'
+
 const COLUMNS: ColumnDef[] = [
-  { key: 'nome', label: 'Nome', width: 180 },
+  // 300px: o nome inteiro mais uma etiqueta cabem na mesma linha sem cortar nada (ver migraLarguraDoNomeUmaVez).
+  { key: 'nome', label: 'Nome', width: 300 },
   { key: 'empresa', label: 'Empresa', width: 170, align: 'center' },
   { key: 'telefone', label: 'Telefone', width: 140, required: true },
   { key: 'tipo', label: 'Tipo', width: 108, tag: true },
@@ -221,6 +231,7 @@ function columnWidthsStorageKey(page: LeadBoardPage) {
 }
 
 const LIGACAO_WIDTH_MIGRATION_KEY = 'leadColumnWidths:ligacaoNarrowMigration'
+const NOME_WIDTH_MIGRATION_KEY = 'leadColumnWidths:nomeLargoMigration'
 
 // A coluna Lig. ficou bem mais estreita (28px) — sem isso, quem já tinha redimensionado ela
 // manualmente (ou herdou o valor antigo, mais largo) nunca veria a mudança, porque a
@@ -244,8 +255,32 @@ function migrateLigacaoWidthOnce() {
   } catch { /* ignore */ }
 }
 
+/**
+ * A coluna Nome passou de 180 pra 300px (nome + etiquetas na mesma linha). Mesma história da Lig.: a largura
+ * salva no navegador ganha do padrão novo, então quem já tinha redimensionado nunca veria a mudança. Apaga a
+ * preferência de TODAS as abas, uma vez só — depois disso quem quiser estreitar de novo, estreita.
+ */
+function migraLarguraDoNomeUmaVez() {
+  try {
+    if (window.localStorage.getItem(NOME_WIDTH_MIGRATION_KEY)) return
+    // Lista as chaves antes de escrever: mexer no localStorage no meio de um for por índice pula itens.
+    const chaves = Object.keys(window.localStorage).filter((k) => k.startsWith('leadColumnWidths:'))
+    for (const chave of chaves) {
+      const bruto = window.localStorage.getItem(chave)
+      if (!bruto) continue
+      const salvo = JSON.parse(bruto)
+      if (salvo && typeof salvo === 'object' && 'nome' in salvo) {
+        delete salvo.nome
+        window.localStorage.setItem(chave, JSON.stringify(salvo))
+      }
+    }
+    window.localStorage.setItem(NOME_WIDTH_MIGRATION_KEY, '1')
+  } catch { /* ignore */ }
+}
+
 function loadColumnWidths(page: LeadBoardPage): Record<string, number> {
   migrateLigacaoWidthOnce()
+  migraLarguraDoNomeUmaVez()
   try {
     const raw = window.localStorage.getItem(columnWidthsStorageKey(page))
     return raw ? JSON.parse(raw) : {}
@@ -1193,6 +1228,30 @@ function BoardGroup({
     })
   }, [allRows, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy])
   const allSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r.id))
+
+  // CARREGA POR PARTES. Uma coluna com 2.100 cards punha ~136 mil elementos na tela: abrir levava 5s e
+  // cada rolagem travava ~0,75s no iPhone. Agora entram LOTE por vez e o resto chega sozinho quando a
+  // pessoa se aproxima do fim da lista (o <tr> sentinela encosta na tela). Nada muda no que a tabela
+  // "sabe": filtro, ordenação, seleção, totais e exportação continuam usando `rows` inteiro — a fatia
+  // é só o que vai pro DOM.
+  const [quantasMostrar, setQuantasMostrar] = React.useState(LOTE_DE_LINHAS)
+  React.useEffect(() => { setQuantasMostrar(LOTE_DE_LINHAS) }, [board.id, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy])
+  const rowsNaTela = React.useMemo(
+    () => (rows.length > quantasMostrar ? rows.slice(0, quantasMostrar) : rows),
+    [rows, quantasMostrar],
+  )
+  const sentinelaRef = React.useRef<HTMLTableRowElement>(null)
+  React.useEffect(() => {
+    const alvo = sentinelaRef.current
+    if (!alvo || rowsNaTela.length >= rows.length) return
+    const observador = new IntersectionObserver(
+      (entradas) => { if (entradas.some((e) => e.isIntersecting)) setQuantasMostrar((n) => n + LOTE_DE_LINHAS) },
+      // 600px antes de aparecer: o lote seguinte já está pronto quando a pessoa chega lá.
+      { rootMargin: '600px' },
+    )
+    observador.observe(alvo)
+    return () => observador.disconnect()
+  }, [rowsNaTela.length, rows.length])
   // Venda desfeita continua no quadro (pra não sumir o histórico) mas fica FORA dos totais —
   // senão o somatório de MRR contaria dinheiro que não entrou.
   const totalRows = React.useMemo(() => rows.filter((r) => !r.vendaRevertida), [rows])
@@ -1281,7 +1340,9 @@ function BoardGroup({
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/40 transition-colors hover:bg-elevate/[0.05] hover:text-foreground/70"
+            aria-label={open ? 'Fechar quadro' : 'Abrir quadro'}
+            // É o único jeito de abrir o quadro: tinha 20px, menos da metade do mínimo pro dedo.
+            className="toque-44 grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/40 transition-colors hover:bg-elevate/[0.05] hover:text-foreground/70"
           >
             <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open ? '' : '-rotate-90')} />
           </button>
@@ -1323,12 +1384,14 @@ function BoardGroup({
             <thead>
               <tr className="border-b border-line bg-card text-left text-sm text-foreground">
                 <th className={cn('px-2.5 py-2', GRID_BORDER)} style={{ width: CHECKBOX_COL_WIDTH }}>
-                  <input
-                    type="checkbox"
-                    checked={allSelected}
-                    onChange={() => onToggleAll(rows.map((r) => r.id), !allSelected)}
-                    className="h-3.5 w-3.5 rounded border-line"
-                  />
+                  <label className="grid h-11 w-6 cursor-pointer place-items-center sm:h-auto sm:w-auto">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={() => onToggleAll(rows.map((r) => r.id), !allSelected)}
+                      className="h-5 w-5 rounded border-line sm:h-3.5 sm:w-3.5"
+                    />
+                  </label>
                 </th>
                 {cols.map((col) => {
                   const width = columnWidth(col, columnWidths)
@@ -1370,7 +1433,7 @@ function BoardGroup({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => {
+              {rowsNaTela.map((row) => {
                 const selected = selectedIds.has(row.id)
                 return (
                 <tr
@@ -1423,16 +1486,20 @@ function BoardGroup({
                         onDragStart={(e) => startDrag(e, row.id, row.nome)}
                         onDragEnd={onRowDragEnd}
                         title="Arrastar para reordenar aqui ou mover para outro quadro"
-                        className="grid h-5 w-4 shrink-0 cursor-grab place-items-center text-foreground/30 hover:text-foreground/50 active:cursor-grabbing"
+                        // No celular a pega e a caixinha ocupam a altura inteira da linha: a área de toque
+                        // vira ~44px de alto mesmo sem engordar a tabela, que é estreita de propósito.
+                        className="grid h-11 w-5 shrink-0 cursor-grab place-items-center text-foreground/30 hover:text-foreground/50 active:cursor-grabbing sm:h-5 sm:w-4"
                       >
                         <GripVertical className="h-3.5 w-3.5" />
                       </span>
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        onChange={() => onToggleRow(row.id)}
-                        className="h-3.5 w-3.5 rounded border-line"
-                      />
+                      <label className="grid h-11 w-6 shrink-0 cursor-pointer place-items-center sm:h-5 sm:w-4">
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => onToggleRow(row.id)}
+                          className="h-5 w-5 rounded border-line sm:h-3.5 sm:w-3.5"
+                        />
+                      </label>
                     </div>
                   </td>
                   {cols.map((col) => (
@@ -1450,46 +1517,44 @@ function BoardGroup({
                           {formatDateTimeShort(row.createdAt)}
                         </div>
                       ) : col.key === 'nome' ? (
-                        <div className="flex items-center">
-                          {/* A coluna Nome tem 180px: com as marcas na mesma linha, os `shrink-0` delas comiam o
-                              nome todo. O nome fica na primeira linha, sempre inteiro, e as marcas embaixo. */}
-                          <div className="flex min-w-0 flex-1 flex-col">
-                            <EditableField
-                              ref={row.id === focusRowId ? (el) => {
-                                if (el) { el.focus(); onFocused() }
-                              } : undefined}
-                              value={row.nome}
-                              onSave={(next) => leadBoardsService.updateRow(row.id, { nome: next })}
-                              className="bg-transparent px-2.5 py-1.5 text-sm font-normal text-foreground"
-                            />
-                            {(row.tubarao || row.iaAtiva) && (
-                              <div className="flex min-w-0 items-center gap-1 px-2.5 pb-1">
-                                {row.tubarao && (
-                                  <span
-                                    title="Lead de Tubarão"
-                                    className="shrink-0 rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300"
-                                  >
-                                    TUBARÃO
-                                  </span>
-                                )}
-                                {row.iaAtiva && (
-                                  <span
-                                    title={`A IA Luiza está com esta lead${row.iaStatus ? `: ${row.iaStatus}` : ''}${
-                                      desdeQuando(row.iaAtualizadoEm) ? ` (${desdeQuando(row.iaAtualizadoEm)})` : ''}`}
-                                    className="min-w-0 truncate rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
-                                  >
-                                    {row.iaStatus || 'com a Luiza'}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                        /* Nome e marcas na MESMA linha, no mesmo tamanho de letra e centrados (pedido de 30/11).
+                           O nome nunca aparece cortado nem com "…": fora de edição ele é texto que quebra linha
+                           (ver EditableField.quebraLinha) e a linha toda pode quebrar — no celular é a etiqueta
+                           que desce. Quem cede largura é a etiqueta (min-w-0 + truncate), nunca o nome. */
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 py-1 pr-1.5">
+                          <EditableField
+                            quebraLinha
+                            comecaEditando={row.id === focusRowId}
+                            ref={row.id === focusRowId ? (el) => {
+                              if (el) { el.focus(); onFocused() }
+                            } : undefined}
+                            value={row.nome}
+                            onSave={(next) => leadBoardsService.updateRow(row.id, { nome: next })}
+                            className="min-w-0 bg-transparent px-2.5 py-0.5 text-sm font-normal leading-5 text-foreground"
+                          />
+                          {row.tubarao && (
+                            <span
+                              title="Lead de Tubarão"
+                              className={SELO_DO_NOME + ' shrink-0 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'}
+                            >
+                              TUBARÃO
+                            </span>
+                          )}
                           {origemMostraSelo(row.origem) && (
                             <span
                               title={`Origem: ${rotuloDaOrigem(row.origem)}`}
-                              className="mr-1.5 max-w-[9rem] shrink-0 truncate rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                              className={SELO_DO_NOME + ' min-w-0 truncate bg-sky-500/15 text-sky-700 dark:text-sky-300'}
                             >
                               {rotuloDaOrigem(row.origem)}
+                            </span>
+                          )}
+                          {row.iaAtiva && (
+                            <span
+                              title={`A IA Luiza está com esta lead${row.iaStatus ? `: ${row.iaStatus}` : ''}${
+                                desdeQuando(row.iaAtualizadoEm) ? ` (${desdeQuando(row.iaAtualizadoEm)})` : ''}`}
+                              className={SELO_DO_NOME + ' min-w-0 truncate bg-violet-500/15 text-violet-700 dark:text-violet-300'}
+                            >
+                              {row.iaStatus || 'com a Luiza'}
                             </span>
                           )}
                           {/* Aba travada num SDR (sem a coluna SDR): o SDR vai do lado do nome (pedido de 13/11). A IA Luiza
@@ -1498,12 +1563,12 @@ function BoardGroup({
                             ehSdrDaIa(row.sdr) && row.sdr !== sdrLock ? (
                               <span
                                 title="Agendada pela IA Luiza: conta nas métricas dela, não nas deste CRM"
-                                className="mr-1.5 shrink-0 rounded bg-pink-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-pink-600"
+                                className={SELO_DO_NOME + ' shrink-0 bg-pink-500/15 text-pink-600'}
                               >
                                 IA Luiza
                               </span>
                             ) : (
-                              <span title="SDR" className="mr-1.5 max-w-[7rem] shrink-0 truncate rounded bg-elevate/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-foreground/55">
+                              <span title="SDR" className={SELO_DO_NOME + ' min-w-0 truncate bg-elevate/[0.06] text-foreground/55'}>
                                 {row.sdr}
                               </span>
                             )
@@ -1513,7 +1578,7 @@ function BoardGroup({
                             onClick={() => onOpenLead(row.id)}
                             title="Abrir lead"
                             className={cn(
-                              'relative mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors',
+                              'toque-44 relative ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors',
                               row.notesCount > 0 ? 'bg-accent/15 hover:bg-accent/25' : 'hover:bg-elevate/[0.08]',
                             )}
                           >
@@ -1650,6 +1715,21 @@ function BoardGroup({
                   </button>
                 </td>
               </tr>
+              {rowsNaTela.length < rows.length && (
+                // Sentinela: quando esta linha chega perto da tela, o lote seguinte entra. O botão é a
+                // saída manual de quem está com o JavaScript do observador bloqueado (ou com pressa).
+                <tr ref={sentinelaRef}>
+                  <td colSpan={cols.length + 1} className="px-3 py-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setQuantasMostrar((n) => n + LOTE_DE_LINHAS)}
+                      className="toque-44 rounded-md px-3 py-2 text-xs font-medium text-foreground/50 transition-colors hover:bg-elevate/[0.06] hover:text-foreground"
+                    >
+                      Mostrando {rowsNaTela.length} de {rows.length} — carregar mais
+                    </button>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

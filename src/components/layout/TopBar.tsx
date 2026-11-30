@@ -72,30 +72,34 @@ export function TopBar({ rightSlot, title, subtitle, titleClassName, titleAddon,
           O compacto continua numa linha só: há páginas com abas grudadas logo abaixo dele (top-[57px]). */}
       <div
         className={cn(
-          'flex min-h-14 items-center justify-between gap-x-3 gap-y-1.5 py-1.5 pl-16 pr-4 sm:flex-nowrap sm:gap-4 lg:px-8',
+          'flex min-h-14 items-center justify-between gap-x-3 gap-y-1.5 py-1.5 pl-menu pr-4 sm:flex-nowrap sm:gap-4 lg:px-8',
           !compacto && 'flex-wrap',
         )}
       >
         <div className={cn('flex-1', compacto ? 'min-w-0' : 'min-w-[9rem] sm:min-w-0')}>
-          <nav className={cn('items-center gap-1 text-xs text-foreground/40', compacto ? 'hidden sm:flex' : 'flex')}>
+          {/* As migalhas quebram em BLOCOS inteiros: sem o whitespace-nowrap, "Grupo NX Digital" virava três
+              linhas empilhadas no iPhone, porque só o espaço entre palavras cedia. */}
+          <nav className={cn('flex-wrap items-center gap-x-1 text-xs text-foreground/40', compacto ? 'hidden sm:flex' : 'flex')}>
             {computedCrumbs.map((c, i) => (
               <span key={i} className="flex items-center gap-1">
-                {i > 0 && <ChevronRight className="h-3 w-3 text-foreground/25" />}
+                {i > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-foreground/25" />}
                 {c.to ? (
                   <Link
                     to={c.to}
-                    className="rounded px-1 hover:bg-elevate/[0.04] hover:text-foreground/70"
+                    className="whitespace-nowrap rounded px-1 hover:bg-elevate/[0.04] hover:text-foreground/70"
                   >
                     {c.label}
                   </Link>
                 ) : (
-                  <span className="px-1 text-foreground/70">{c.label}</span>
+                  <span className="whitespace-nowrap px-1 text-foreground/70">{c.label}</span>
                 )}
               </span>
             ))}
           </nav>
-          <div className={cn('mt-0.5 flex items-baseline gap-2', titleAddon && 'flex-wrap gap-y-1')}>
-            <h1 className={cn('text-foreground truncate', titleClassName ?? 'text-base font-semibold')}>{heading}</h1>
+          {/* O título não leva "…": antes era `truncate`, e no iPhone virava "Agen…" / "CRM LUIS AT…". Agora a
+              linha quebra (o subtítulo e o seletor de abas descem) e o nome da tela aparece inteiro. */}
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <h1 className={cn('break-words text-foreground', titleClassName ?? 'text-base font-semibold')}>{heading}</h1>
             {titleAddon}
             {subtitle && <span className={cn('text-xs text-foreground/40', compacto && 'hidden sm:inline')}>{subtitle}</span>}
           </div>

@@ -43,6 +43,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <App />
           <Toaster
             position="top-right"
+            // No celular o aviso nasce colado no topo e tampava a barra do título — e no iPhone ficava
+            // debaixo da barra de status, com o "x" de fechar quase fora da tela. Agora desce a área segura.
+            mobileOffset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)', left: '12px', right: '12px' }}
             toastOptions={{
               style: {
                 background: 'rgb(var(--surface-rgb))',

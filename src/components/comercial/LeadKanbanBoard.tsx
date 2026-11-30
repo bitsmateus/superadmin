@@ -34,7 +34,14 @@ const COLLAPSED_STORAGE_KEY = 'comercial_kanban_collapsed'
 /** Status que representa "concluído e guardado" — vira a última coluna do Kanban de Demandas,
  * recolhida por padrão. É só um valor de Status (sem mudança no banco). */
 const ARCHIVE_STATUS = 'Arquivado'
-const COLUMN_W = 256
+// 320px (era 256): com as etiquetas no tamanho do nome, 256 obrigava quase todo cartão a quebrar linha.
+const COLUMN_W = 320
+
+/**
+ * Etiquetas ao lado do nome no cartão (TUBARÃO, origem, status da IA): mesmo tamanho de letra e mesma altura de
+ * linha do nome, alinhadas no meio — igual à coluna Nome da lista (SELO_DO_NOME em LeadBoardsView).
+ */
+const SELO_DO_CARTAO = 'ml-1.5 inline-block rounded px-1.5 py-0.5 align-middle text-sm font-semibold leading-5'
 
 type Column = { key: string; label: string; color: string; archive?: boolean }
 
@@ -148,7 +155,7 @@ function LeadKanbanBoardPronto({ rows, allBoards, onOpenLead, sdrLock, modoDeman
 
   const activeRow = activeId ? rows.find((r) => r.id === activeId) ?? null : null
 
-  // Colunas são w-64 (256px) com gap-3 (12px) entre elas — dá pra calcular a largura total
+  // Colunas são w-80 (320px) com gap-3 (12px) entre elas — dá pra calcular a largura total
   // sem medir o DOM, e usar isso pra dimensionar a barra de rolagem flutuante abaixo.
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const barRef = React.useRef<HTMLDivElement>(null)
@@ -329,7 +336,7 @@ function KanbanColumn({
       ref={setNodeRef}
       data-kanban-col={col.key}
       className={cn(
-        'w-[85vw] max-w-xs shrink-0 snap-center overflow-hidden rounded-xl bg-elevate/[0.03] transition-colors sm:w-64',
+        'w-[85vw] max-w-sm shrink-0 snap-center overflow-hidden rounded-xl bg-elevate/[0.03] transition-colors sm:w-80',
         isOver && 'bg-accent/[0.06] ring-2 ring-accent/40',
       )}
     >
@@ -473,7 +480,7 @@ function KanbanCard({
         // touch-manipulation + sem menu do iOS: segurar o cartão pra arrastar não abre lupa/menu.
         'cursor-grab touch-manipulation select-none rounded-lg border border-line bg-card p-2.5 shadow-sm transition-shadow [-webkit-touch-callout:none] hover:shadow-md active:cursor-grabbing',
         !overlay && isDragging && 'opacity-40',
-        overlay && 'w-64 rotate-2 shadow-xl',
+        overlay && 'w-80 rotate-2 shadow-xl',
         // Mesma leitura da lista: a Luiza com a lead deixa o cartão lilás, e o lead de Tubarão ganha faixa na
         // lateral (faixa, não fundo, pra as duas marcas aparecerem juntas). A faixa é a borda esquerda, não
         // box-shadow: o cartão já usa shadow-sm/hover:shadow-md, e uma sombra nova apagaria a elevação dele.
@@ -489,7 +496,7 @@ function KanbanCard({
           {row.tubarao && (
             <span
               title="Lead de Tubarão"
-              className="ml-1.5 inline-block rounded bg-cyan-500/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-cyan-700 dark:text-cyan-300"
+              className={SELO_DO_CARTAO + ' bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'}
             >
               TUBARÃO
             </span>
@@ -498,7 +505,7 @@ function KanbanCard({
             <span
               title={`A IA Luiza está com esta lead${row.iaStatus ? `: ${row.iaStatus}` : ''}${
                 desdeQuando(row.iaAtualizadoEm) ? ` (${desdeQuando(row.iaAtualizadoEm)})` : ''}`}
-              className="ml-1.5 inline-block max-w-full truncate rounded bg-violet-500/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-violet-700 dark:text-violet-300"
+              className={SELO_DO_CARTAO + ' max-w-full truncate bg-violet-500/15 text-violet-700 dark:text-violet-300'}
             >
               {row.iaStatus || 'com a Luiza'}
             </span>
@@ -506,7 +513,7 @@ function KanbanCard({
           {origemMostraSelo(row.origem) && (
             <span
               title={`Origem: ${rotuloDaOrigem(row.origem)}`}
-              className="ml-1.5 inline-block max-w-full truncate rounded bg-sky-500/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+              className={SELO_DO_CARTAO + ' max-w-full truncate bg-sky-500/15 text-sky-700 dark:text-sky-300'}
             >
               {rotuloDaOrigem(row.origem)}
             </span>
@@ -525,7 +532,8 @@ function KanbanCard({
           type="button"
           onClick={(e) => { e.stopPropagation(); onOpenLead(row.id) }}
           title="Atualizações"
-          className="relative grid h-8 w-8 shrink-0 place-items-center rounded hover:bg-elevate/[0.08] sm:h-6 sm:w-6"
+          // toque-44: a área de toque vira 44px sem engordar o botão, que divide a linha com o nome.
+          className="toque-44 relative grid h-8 w-8 shrink-0 place-items-center rounded hover:bg-elevate/[0.08] sm:h-6 sm:w-6"
         >
           <MessageCircle className={cn('h-3.5 w-3.5', row.notesCount > 0 ? 'fill-accent text-accent' : 'text-foreground/30')} />
           {row.notesCount > 0 && (

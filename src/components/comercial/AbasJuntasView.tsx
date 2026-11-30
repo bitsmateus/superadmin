@@ -64,7 +64,12 @@ export function AbasJuntasView({ pageId }: { pageId: string }) {
 
   const nomeDaTela = abas[0]?.name ?? '...'
   const seletor = abas.length > 1 ? (
-    <div className="inline-flex shrink-0 self-center overflow-hidden rounded-lg border border-line" role="tablist">
+    // max-w-full + rolagem: "CRM LUIS ATUALIZADO | CRM IA LUIZA" é mais largo que um iPhone, e com
+    // `shrink-0` o seletor passava da borda direita e a segunda aba ficava inalcançável.
+    <div
+      className="inline-flex max-w-full shrink-0 self-center overflow-x-auto rounded-lg border border-line [&>button]:shrink-0"
+      role="tablist"
+    >
       {abas.map((a) => {
         const novos = entraramHoje.get(a.id) ?? 0
         return (

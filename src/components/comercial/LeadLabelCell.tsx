@@ -111,7 +111,7 @@ export function LeadLabelCell({ field, value, onChange, required, pageId, classN
         className={cn(
           // 44px no celular: cada célula de etiqueta é um botão, e com 34px nenhuma delas alcançava o
           // mínimo pro dedo. No desktop continua 34px, que é a densidade de sempre da tabela.
-          'flex h-full min-h-11 w-full items-center truncate px-2.5 py-1.5 text-sm font-medium sm:min-h-[34px]',
+          'flex h-full min-h-11 w-full items-center truncate px-2.5 py-1.5 text-sm font-medium lg:min-h-[34px]',
           field === 'tipo' ? 'justify-start text-left' : 'justify-center text-center',
           // Texto livre (sem etiqueta correspondente) fica como anotação, não como chip colorido:
           // pintar de cinza-chumbo faria parecer uma etiqueta que ninguém configurou.

@@ -536,7 +536,7 @@ function KanbanCard({
           onClick={(e) => { e.stopPropagation(); onOpenLead(row.id) }}
           title="Atualizações"
           // toque-44: a área de toque vira 44px sem engordar o botão, que divide a linha com o nome.
-          className="toque-44 relative grid h-8 w-8 shrink-0 place-items-center rounded hover:bg-elevate/[0.08] sm:h-6 sm:w-6"
+          className="toque-44 relative grid h-8 w-8 shrink-0 place-items-center rounded hover:bg-elevate/[0.08] lg:h-6 lg:w-6"
         >
           <MessageCircle className={cn('h-3.5 w-3.5', row.notesCount > 0 ? 'fill-accent text-accent' : 'text-foreground/30')} />
           {row.notesCount > 0 && (

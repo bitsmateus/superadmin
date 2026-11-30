@@ -559,7 +559,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           type="button"
           onClick={onToggle}
           aria-label="Recolher menu"
-          className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-lg text-foreground/45 transition-colors hover:bg-elevate/[0.05] hover:text-foreground/80"
+          className="toque-44 ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-lg text-foreground/45 transition-colors hover:bg-elevate/[0.05] hover:text-foreground/80"
         >
           <PanelLeftClose className="h-4 w-4" />
         </button>
@@ -743,7 +743,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
               onClick={(e) => { e.stopPropagation(); setNewPageOpen(true) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setNewPageOpen(true) } }}
               title="Nova aba"
-              className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
+              className="toque-44 ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
             >
               <Plus className="h-3.5 w-3.5" />
             </span>
@@ -830,7 +830,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
               onClick={(e) => { e.stopPropagation(); setNewDemandaPageOpen(true) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setNewDemandaPageOpen(true) } }}
               title="Nova aba"
-              className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
+              className="toque-44 ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
             >
               <Plus className="h-3.5 w-3.5" />
             </span>

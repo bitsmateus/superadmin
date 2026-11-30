@@ -1387,12 +1387,12 @@ function BoardGroup({
             <thead>
               <tr className="border-b border-line bg-card text-left text-sm text-foreground">
                 <th className={cn('px-2.5 py-2', GRID_BORDER)} style={{ width: CHECKBOX_COL_WIDTH }}>
-                  <label className="grid h-11 w-6 cursor-pointer place-items-center sm:h-auto sm:w-auto">
+                  <label className="grid h-11 w-6 cursor-pointer place-items-center lg:h-auto lg:w-auto">
                     <input
                       type="checkbox"
                       checked={allSelected}
                       onChange={() => onToggleAll(rows.map((r) => r.id), !allSelected)}
-                      className="h-5 w-5 rounded border-line sm:h-3.5 sm:w-3.5"
+                      className="h-5 w-5 rounded border-line lg:h-3.5 lg:w-3.5"
                     />
                   </label>
                 </th>
@@ -1491,16 +1491,16 @@ function BoardGroup({
                         title="Arrastar para reordenar aqui ou mover para outro quadro"
                         // No celular a pega e a caixinha ocupam a altura inteira da linha: a área de toque
                         // vira ~44px de alto mesmo sem engordar a tabela, que é estreita de propósito.
-                        className="grid h-11 w-5 shrink-0 cursor-grab place-items-center text-foreground/30 hover:text-foreground/50 active:cursor-grabbing sm:h-5 sm:w-4"
+                        className="grid h-11 w-5 shrink-0 cursor-grab place-items-center text-foreground/30 hover:text-foreground/50 active:cursor-grabbing lg:h-5 lg:w-4"
                       >
                         <GripVertical className="h-3.5 w-3.5" />
                       </span>
-                      <label className="grid h-11 w-6 shrink-0 cursor-pointer place-items-center sm:h-5 sm:w-4">
+                      <label className="grid h-11 w-6 shrink-0 cursor-pointer place-items-center lg:h-5 lg:w-4">
                         <input
                           type="checkbox"
                           checked={selected}
                           onChange={() => onToggleRow(row.id)}
-                          className="h-5 w-5 rounded border-line sm:h-3.5 sm:w-3.5"
+                          className="h-5 w-5 rounded border-line lg:h-3.5 lg:w-3.5"
                         />
                       </label>
                     </div>

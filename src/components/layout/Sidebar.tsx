@@ -280,10 +280,8 @@ function PinToggle({ pinned, onToggle, className }: { pinned: boolean; onToggle:
       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onToggle() } }}
       title={pinned ? 'Desafixar do topo' : 'Fixar no topo'}
       className={cn(
-        // No celular não existe "passar o mouse": o alfinete fica sempre visível (só mais apagado), senão
-        // não dá pra fixar nem desafixar nada pelo telefone.
-        'toque-44 shrink-0 rounded p-1 transition-opacity hover:bg-elevate/[0.08]',
-        pinned ? 'text-amber-500 opacity-100' : 'text-foreground/30 opacity-60 group-hover:opacity-100 lg:opacity-0',
+        'shrink-0 rounded p-1 transition-opacity hover:bg-elevate/[0.08]',
+        pinned ? 'text-amber-500 opacity-100' : 'text-foreground/30 opacity-0 group-hover:opacity-100',
         className,
       )}
     >
@@ -540,10 +538,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
   return (
     <aside
       className={cn(
-        // pt-safe/pb-safe/pl-safe: no iPhone o topo da gaveta ficava sob a barra de status e o último item
-        // do menu sob a barra inferior (o "home indicator"), que engole o toque.
-        // 260px no celular (era 220 em todo lugar): com 220 o rótulo "Configurações" saía cortado na gaveta.
-        'fixed left-0 top-0 z-40 flex h-dvh w-[260px] flex-col border-r border-line bg-sidebar pb-safe pl-safe pt-safe transition-transform duration-200 ease-out lg:w-[220px]',
+        'fixed left-0 top-0 z-40 flex h-screen w-[220px] flex-col border-r border-line bg-sidebar transition-transform duration-200 ease-out',
         open ? 'translate-x-0' : '-translate-x-full',
       )}
     >
@@ -559,7 +554,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           type="button"
           onClick={onToggle}
           aria-label="Recolher menu"
-          className="toque-44 ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-lg text-foreground/45 transition-colors hover:bg-elevate/[0.05] hover:text-foreground/80"
+          className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-lg text-foreground/45 transition-colors hover:bg-elevate/[0.05] hover:text-foreground/80"
         >
           <PanelLeftClose className="h-4 w-4" />
         </button>
@@ -573,7 +568,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           onClick={closeOnMobile}
           className={({ isActive }) =>
             cn(
-              'group mb-1 flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 text-sm transition-colors',
+              'group mb-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
               isActive ? 'bg-elevate/[0.05] text-foreground' : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
             )
           }
@@ -606,7 +601,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
                   {...drag.handlers}
                   className={({ isActive }) =>
                     cn(
-                      'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 text-sm ring-1 transition-colors',
+                      'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ring-1 transition-colors',
                       isActive
                         ? 'bg-amber-500/15 text-foreground ring-amber-500/40'
                         : 'bg-amber-500/[0.06] text-foreground/80 ring-amber-500/20 hover:bg-amber-500/10',
@@ -635,7 +630,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           type="button"
           onClick={() => setSuporteOpen((o) => !o)}
           className={cn(
-            'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 text-sm transition-colors',
+            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
             suporteActive
               ? 'text-foreground'
               : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
@@ -672,7 +667,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
                 {...drag.handlers}
                 className={({ isActive }) =>
                   cn(
-                    'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 pl-5 text-sm transition-colors',
+                    'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
                     isActive
                       ? 'bg-elevate/[0.05] text-foreground'
                       : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
@@ -721,7 +716,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           type="button"
           onClick={() => setComercialOpen((o) => !o)}
           className={cn(
-            'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 text-sm transition-colors',
+            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
             location.pathname.startsWith('/comercial')
               ? 'text-foreground'
               : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
@@ -743,7 +738,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
               onClick={(e) => { e.stopPropagation(); setNewPageOpen(true) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setNewPageOpen(true) } }}
               title="Nova aba"
-              className="toque-44 ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
+              className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
             >
               <Plus className="h-3.5 w-3.5" />
             </span>
@@ -769,7 +764,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
                   {...drag.handlers}
                   className={({ isActive }) =>
                     cn(
-                      'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 pl-5 text-sm transition-colors',
+                      'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
                       isActive
                         ? 'bg-elevate/[0.05] text-foreground'
                         : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
@@ -808,7 +803,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           type="button"
           onClick={() => setDemandasOpen((o) => !o)}
           className={cn(
-            'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 text-sm transition-colors',
+            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
             location.pathname.startsWith('/demandas')
               ? 'text-foreground'
               : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
@@ -830,7 +825,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
               onClick={(e) => { e.stopPropagation(); setNewDemandaPageOpen(true) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setNewDemandaPageOpen(true) } }}
               title="Nova aba"
-              className="toque-44 ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
+              className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
             >
               <Plus className="h-3.5 w-3.5" />
             </span>
@@ -856,7 +851,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
                   {...drag.handlers}
                   className={({ isActive }) =>
                     cn(
-                      'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 pl-5 text-sm transition-colors',
+                      'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
                       isActive
                         ? 'bg-elevate/[0.05] text-foreground'
                         : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
@@ -908,7 +903,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           type="button"
           onClick={() => setFinanceiroOpen((o) => !o)}
           className={cn(
-            'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 text-sm transition-colors',
+            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
             location.pathname.startsWith('/gestao')
               ? 'text-foreground'
               : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
@@ -941,7 +936,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
               {...drag.handlers}
               className={({ isActive }) =>
                 cn(
-                  'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 pl-5 text-sm transition-colors',
+                  'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
                   isActive
                     ? 'bg-elevate/[0.05] text-foreground'
                     : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
@@ -978,7 +973,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           type="button"
           onClick={() => setClientesNxOpen((o) => !o)}
           className={cn(
-            'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 text-sm transition-colors',
+            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
             location.pathname.startsWith('/clientesnxdigital')
               ? 'text-foreground'
               : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
@@ -1008,7 +1003,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
               onClick={closeOnMobile}
               className={({ isActive }) =>
                 cn(
-                  'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 pl-5 text-sm transition-colors',
+                  'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
                   isActive
                     ? 'bg-elevate/[0.05] text-foreground'
                     : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
@@ -1039,7 +1034,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           type="button"
           onClick={() => setDemoStudioOpen((o) => !o)}
           className={cn(
-            'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 text-sm transition-colors',
+            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
             location.pathname.startsWith('/demo-studio')
               ? 'text-foreground'
               : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
@@ -1070,7 +1065,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
               onClick={closeOnMobile}
               className={({ isActive }) =>
                 cn(
-                  'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 pl-5 text-sm transition-colors',
+                  'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
                   isActive
                     ? 'bg-elevate/[0.05] text-foreground'
                     : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
@@ -1108,7 +1103,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
             {...drag.handlers}
             className={({ isActive }) =>
               cn(
-                'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 text-sm transition-colors',
+                'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
                 isActive
                   ? 'bg-elevate/[0.05] text-foreground'
                   : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
@@ -1171,7 +1166,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
                   {...drag.handlers}
                   className={({ isActive }) =>
                     cn(
-                      'group flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 lg:min-h-0 pl-5 text-sm transition-colors',
+                      'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
                       isActive
                         ? 'bg-elevate/[0.05] text-foreground'
                         : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
@@ -1352,8 +1347,7 @@ function SidebarPageMenu({
         type="button"
         onClick={openMenu}
         title="Mais opções"
-        // Mesma história do alfinete: sem mouse, "Mais opções" invisível é uma opção que não existe.
-        className="toque-44 ml-auto shrink-0 rounded p-1 text-foreground/40 opacity-60 transition-opacity hover:bg-elevate/[0.08] hover:text-foreground/80 group-hover:opacity-100 lg:opacity-0"
+        className="ml-auto shrink-0 rounded p-1 text-foreground/40 opacity-0 transition-opacity hover:bg-elevate/[0.08] hover:text-foreground/80 group-hover:opacity-100"
       >
         <MoreHorizontal className="h-3.5 w-3.5" />
       </button>

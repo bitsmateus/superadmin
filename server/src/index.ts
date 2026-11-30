@@ -92,6 +92,7 @@ import { monitorAtendimentoRoutes } from './routes/monitorAtendimento.js';
 import { demoStudioRoutes } from './routes/demoStudio.js';
 import { restaurarArquivosDoSeed, semearTourNx } from './lib/demoStudio/seed.js';
 import { criarEstruturaDemoStudio } from './db/demoStudio.js';
+import { garantirCamposDoCardDaIntegracao } from './db.js';
 import { startComunicadosDisparo } from './lib/comunicados.js';
 import { startComunicadosSemanal } from './jobs/comunicadosSemanal.js';
 import { startMonitorAtendimento } from './jobs/monitorAtendimento.js';
@@ -247,6 +248,14 @@ async function main() {
     await runMigrations();
   } catch (err) {
     console.error('runMigrations falhou — subindo o servidor mesmo assim:', err);
+  }
+  // Pelo mesmo motivo do Demo Studio, as colunas que a API de integração lê em TODA resposta ficam fora do
+  // runMigrations: uma migração de outro módulo que falhe antes delas deixaria a API respondendo 500 em tudo, e a
+  // Luiza (n8n) pararia de ler e gravar. Idempotente (ADD COLUMN IF NOT EXISTS).
+  try {
+    await garantirCamposDoCardDaIntegracao();
+  } catch (err) {
+    console.error('[integracao] colunas do card falharam — a API de integração pode responder 500:', err);
   }
   // Demo Studio (tabelas ds_*) fica FORA do runMigrations: só depende de `profiles`, então uma migração de
   // outro módulo que falhe antes não pode deixar o módulo sem tabela. Depois, o template "NX Systems — Tour

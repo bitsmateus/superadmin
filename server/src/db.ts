@@ -2243,19 +2243,6 @@ END; $$`);
   await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS espelho_origens_extras UUID[] NOT NULL DEFAULT '{}'`);
   await pool.query(`CREATE INDEX IF NOT EXISTS lead_rows_espelho_extras_idx ON lead_rows USING GIN (espelho_origens_extras)`);
 
-  // Lead "de Tubarão" (DDD 48 ou Tipo começando com "tubarao"): até agora ficava reconhecida por morar na aba
-  // CRM TUBARAO; agora é uma marca no próprio card, pra ela poder viver no CRM LUIS ATUALIZADO junto das outras.
-  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS tubarao BOOLEAN NOT NULL DEFAULT false`);
-  // Só os marcados interessam (60 de ~3.400), então o índice é parcial.
-  await pool.query(`CREATE INDEX IF NOT EXISTS lead_rows_tubarao_idx ON lead_rows (tubarao) WHERE tubarao`);
-
-  // O que a IA Luiza está fazendo com a lead AGORA, pra tela mostrar sem precisar abrir o histórico. Quem grava é o
-  // n8n (API de integração): o app só lê. Nenhuma regra de atendimento mora aqui — quando a Luiza para (atendente no
-  // ticket, lead em fila, Luis trabalhando o card) é o n8n que decide e manda `ia_ativa: false`.
-  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS ia_ativa BOOLEAN NOT NULL DEFAULT false`);
-  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS ia_status TEXT NOT NULL DEFAULT ''`);
-  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS ia_atualizado_em TIMESTAMPTZ`);
-
   // Reunião agendada pela IA Luiza é sempre pelo WhatsApp Comercial: as que ficaram com o "Agendado por" vazio (o n8n
   // não preenche) ganham esse canal. Idempotente: o que já tem canal não muda.
   {
@@ -2459,16 +2446,6 @@ END; $$`);
   // O resultado da execução (contagens, conferência, nomes das tabelas de backup), pra tela mostrar depois.
   await pool.query(`ALTER TABLE crm_consolidacao ADD COLUMN IF NOT EXISTS resultado JSONB`);
 
-  // Junção do CRM TUBARAO dentro do CRM LUIS ATUALIZADO: a execução grava a linha, e é ela que liga o atalho da API
-  // (`quadro=crm-outbound` passa a valer como CRM LUIS ATUALIZADO + tubarao=true — ver lib/juncaoTubarao.ts). Vazia =
-  // o CRM TUBARAO continua existindo como aba e a Luiza segue lendo e gravando nele, como sempre.
-  await pool.query(`CREATE TABLE IF NOT EXISTS crm_tubarao_juncao (
-    id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
-    executada_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    por TEXT NOT NULL DEFAULT '',
-    resultado JSONB
-  )`);
-
   // Rotina do dia (checklist do botão "Rotina" no CRM do SDR e do closer, ver routes/rotina.ts e lib/rotina.ts). A
   // rotina é da aba (crm-arthur, crm-luis-closer): quem marca é o dono da aba, pelo nome (a mesma regra do sininho).
   // Bloco removido fica com removido_em, pra não perder as marcações antigas. Uma marcação por bloco por dia; só
@@ -2651,4 +2628,33 @@ export async function startRealtimeListener() {
   });
   await listenerClient.query('LISTEN db_changes');
   console.log('PostgreSQL LISTEN started on channel db_changes');
+}
+
+/**
+ * Colunas que a API de integração LÊ em toda resposta (ver SELECT_CARD em routes/integracao.ts), então elas não
+ * podem morar no meio do runMigrations: uma falha de outro módulo antes delas deixaria a API respondendo 500 em
+ * tudo — e a Luiza pararia. Mesmo motivo que tirou o Demo Studio de lá. Roda no boot, em try próprio.
+ *
+ *  - tubarao: lead "de Tubarão" (DDD 48 ou Tipo começando com "tubarao") deixa de ser reconhecida por morar na aba
+ *    CRM TUBARAO e passa a ser uma marca no card, pra viver no CRM LUIS ATUALIZADO junto das outras. O índice é
+ *    parcial porque só os marcados interessam (60 de ~3.400).
+ *  - ia_ativa/ia_status/ia_atualizado_em: o que a Luiza está fazendo com a lead AGORA, pra tela mostrar sem abrir o
+ *    histórico. Quem grava é o n8n; o app só lê. Nenhuma regra de atendimento mora aqui — quando a Luiza para
+ *    (atendente no ticket, lead em fila, Luis trabalhando o card) é o n8n que decide e manda `ia_ativa: false`.
+ *  - crm_tubarao_juncao: a execução da junção grava a linha, e é ela que liga o atalho da API (`quadro=crm-outbound`
+ *    vale como CRM LUIS ATUALIZADO + tubarao=true — ver lib/juncaoTubarao.ts). Vazia = o CRM TUBARAO continua
+ *    existindo como aba e a Luiza segue lendo e gravando nele, como sempre.
+ */
+export async function garantirCamposDoCardDaIntegracao() {
+  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS tubarao BOOLEAN NOT NULL DEFAULT false`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS lead_rows_tubarao_idx ON lead_rows (tubarao) WHERE tubarao`);
+  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS ia_ativa BOOLEAN NOT NULL DEFAULT false`);
+  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS ia_status TEXT NOT NULL DEFAULT ''`);
+  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS ia_atualizado_em TIMESTAMPTZ`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS crm_tubarao_juncao (
+    id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+    executada_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    por TEXT NOT NULL DEFAULT '',
+    resultado JSONB
+  )`);
 }

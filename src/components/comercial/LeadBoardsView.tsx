@@ -117,10 +117,10 @@ const CHECKBOX_COL_WIDTH = 58
 const LOTE_DE_LINHAS = 150
 
 /**
- * As etiquetas que ficam ao lado do nome (TUBARÃO, origem, status da IA, SDR): mesmo tamanho de letra e mesma
- * altura de linha do nome, pra linha ficar alinhada no meio em vez de uma marquinha solta embaixo do texto.
+ * As etiquetas que ficam ao lado do nome (TUBARÃO, origem, status da IA, SDR): 2px MENORES que o nome (nome 14px,
+ * etiqueta 12px — pedido de 30/11), na mesma linha e alinhadas no meio dele.
  */
-const SELO_DO_NOME = 'rounded px-1.5 py-0.5 text-sm font-semibold leading-5'
+const SELO_DO_NOME = 'rounded px-1.5 py-0.5 text-xs font-semibold leading-4'
 
 const COLUMNS: ColumnDef[] = [
   // 300px: o nome inteiro mais uma etiqueta cabem na mesma linha sem cortar nada (ver migraLarguraDoNomeUmaVez).

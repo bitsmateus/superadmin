@@ -38,7 +38,7 @@ const ARCHIVE_STATUS = 'Arquivado'
 const COLUMN_W = 320
 
 /**
- * Etiquetas ao lado do nome no cartão (TUBARÃO, origem, status da IA): nome 12px, etiqueta 8px, alinhadas no meio
+ * Etiquetas ao lado do nome no cartão (TUBARÃO, origem, status da IA): 8px (o nome fica nos 14px de sempre), alinhadas no meio
  * dele — igual à coluna Nome da lista (SELO_DO_NOME em LeadBoardsView).
  */
 const SELO_DO_CARTAO = 'ml-1.5 inline-block rounded px-1 py-px align-middle text-[8px] font-semibold leading-3'
@@ -482,15 +482,13 @@ function KanbanCard({
         'cursor-grab touch-manipulation select-none rounded-lg border border-line bg-card p-2.5 shadow-sm transition-shadow [-webkit-touch-callout:none] hover:shadow-md active:cursor-grabbing',
         !overlay && isDragging && 'opacity-40',
         overlay && 'w-80 rotate-2 shadow-xl',
-        // Mesma leitura da lista: a Luiza com a lead deixa o cartão lilás, e o lead de Tubarão ganha faixa na
-        // lateral (faixa, não fundo, pra as duas marcas aparecerem juntas). A faixa é a borda esquerda, não
-        // box-shadow: o cartão já usa shadow-sm/hover:shadow-md, e uma sombra nova apagaria a elevação dele.
+        // Mesma leitura da lista: a Luiza com a lead deixa o cartão lilás. O lead de Tubarão não tem mais faixa na
+        // lateral (pedido de 30/11): quem marca é a etiqueta TUBARÃO ao lado do nome.
         row.iaAtiva && 'bg-violet-500/[0.07] dark:bg-violet-400/[0.20]',
-        row.tubarao && 'border-l-[3px] border-l-cyan-500',
       )}
     >
       <div className="flex items-start gap-1.5">
-        <div className="min-w-0 flex-1 break-words text-[12px] font-medium leading-5 text-foreground">
+        <div className="min-w-0 flex-1 break-words text-sm font-medium text-foreground">
           {row.nome || 'Sem nome'}
           {/* O SDR do lado do nome (pedido de 13/11): "Fabiana · IA Luiza". */}
           {!modoDemanda && row.sdr && <span className="font-normal text-foreground/45"> · {row.sdr}</span>}

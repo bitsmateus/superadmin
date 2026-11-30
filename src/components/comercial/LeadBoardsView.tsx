@@ -117,8 +117,8 @@ const CHECKBOX_COL_WIDTH = 58
 const LOTE_DE_LINHAS = 150
 
 /**
- * As etiquetas que ficam ao lado do nome (TUBARÃO, origem, status da IA, SDR): bem menores que o nome (nome 12px,
- * etiqueta 8px — pedido de 30/11), na mesma linha e alinhadas no meio dele.
+ * As etiquetas que ficam ao lado do nome (TUBARÃO, origem, status da IA, SDR): 8px, bem menores que o nome (que fica
+ * no tamanho de sempre, 14px — pedido de 30/11), na mesma linha e alinhadas no meio dele.
  */
 const SELO_DO_NOME = 'rounded px-1 py-px text-[8px] font-semibold leading-3'
 
@@ -1465,8 +1465,8 @@ function BoardGroup({
                   className={cn(
                     'group border-b border-line transition-colors',
                     draggingIds?.includes(row.id) ? 'opacity-40' : '',
-                    // Onde a lead vai cair (linha marcada em cima, como no Monday). A faixa do lead de Tubarão fica na
-                    // PRIMEIRA CÉLULA (abaixo): box-shadow no <tr> o Chrome desenha picotado e encavalado nas linhas vizinhas.
+                    // Onde a lead vai cair (linha marcada em cima, como no Monday). O lead de Tubarão NÃO tem mais faixa na
+                    // lateral (pedido de 30/11: todas as linhas iguais) — quem marca é a etiqueta TUBARÃO ao lado do nome.
                     alvoDoArraste === row.id ? 'shadow-[inset_0_2px_0_0_#4F8EF7]' : '',
                     row.vendaRevertida ? 'bg-elevate/[0.03] text-foreground/40 line-through decoration-foreground/30' : '',
                     // A Luiza está com a lead agora: linha inteira em lilás bem claro. Vem ANTES do `selected`
@@ -1478,8 +1478,7 @@ function BoardGroup({
                       : row.iaAtiva ? '' : 'hover:bg-accent/[0.04]',
                   )}
                 >
-                  {/* Faixa, e não fundo, pro lead de Tubarão não brigar com o lilás da Luiza. */}
-                  <td className={cn('px-1.5 py-1.5 align-middle', GRID_BORDER, row.tubarao && 'shadow-[inset_3px_0_0_0_#0EA5E9]')}>
+                  <td className={cn('px-1.5 py-1.5 align-middle', GRID_BORDER)}>
                     <div className="flex items-center gap-0.5">
                       <span
                         draggable
@@ -1517,7 +1516,7 @@ function BoardGroup({
                           {formatDateTimeShort(row.createdAt)}
                         </div>
                       ) : col.key === 'nome' ? (
-                        /* Nome (12px) e marcas (8px) na MESMA linha, centrados (pedido de 30/11). O nome nunca aparece
+                        /* Nome (14px) e marcas (8px) na MESMA linha, centrados (pedido de 30/11). O nome nunca aparece
                            cortado nem com "…": fora de edição ele é texto que quebra linha (ver EditableField.quebraLinha);
                            quem cede largura é a etiqueta (min-w-0 + truncate). O botão das Atualizações fica SEMPRE à
                            direita, fora do bloco que quebra — antes ele descia sozinho pra outra linha e a linha da
@@ -1532,7 +1531,7 @@ function BoardGroup({
                             } : undefined}
                             value={row.nome}
                             onSave={(next) => leadBoardsService.updateRow(row.id, { nome: next })}
-                            className="min-w-0 bg-transparent px-2.5 py-0.5 text-[12px] font-normal leading-4 text-foreground"
+                            className="min-w-0 bg-transparent px-2.5 py-0.5 text-sm font-normal leading-5 text-foreground"
                           />
                           {row.tubarao && (
                             <span

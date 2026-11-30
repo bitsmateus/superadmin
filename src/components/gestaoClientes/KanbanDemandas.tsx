@@ -468,7 +468,7 @@ function ColunaDemandas({ col, total, destacada, children }: { col: GcDemandaCol
       className={cn(
         // No celular a coluna cresce com os cartões (a página rola pra baixo): rolagem vertical dentro de cada coluna
         // atrapalhava o deslizar pro lado. No computador continua com altura máxima e rolagem própria.
-        'flex min-h-[12rem] w-[85vw] max-w-sm shrink-0 snap-center flex-col rounded-2xl border bg-elevate/[0.025] sm:max-h-[calc(100vh-14rem)] sm:w-72',
+        'flex min-h-[12rem] w-[85vw] max-w-sm shrink-0 snap-center flex-col rounded-2xl border bg-elevate/[0.025] sm:max-h-[calc(100dvh-14rem)] sm:w-72',
         destacada ? 'border-accent/60 bg-accent/[0.04]' : 'border-line',
       )}
     >

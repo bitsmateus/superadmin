@@ -5,7 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: sem ele env(safe-area-inset-*) devolve 0 e o notch/barra inferior do iPhone
+         cortam o conteúdo. NÃO usar maximum-scale/user-scalable=no: isso tiraria o pinça-pra-ampliar,
+         que é acessibilidade. O zoom AO TOCAR em campo se resolve com fonte de 16px (ver index.css). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0A0A0B" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

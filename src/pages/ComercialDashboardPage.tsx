@@ -100,7 +100,7 @@ export function ComercialDashboardPage() {
         ]}
       />
 
-      <div className="flex min-h-screen flex-col gap-4 bg-bg px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <div className="flex min-h-dvh flex-col gap-4 bg-bg px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         {!booted ? (
           <div className="grid min-h-[30vh] place-items-center text-sm text-foreground/50">
             <span className="inline-flex items-center gap-2">

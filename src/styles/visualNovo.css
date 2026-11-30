@@ -92,6 +92,9 @@
 
 /* Fundo das telas transparente pra o degradê aparecer por trás do vidro. */
 [data-skin='novo'] .bg-bg { background-color: transparent; }
+/* A classe virou min-h-dvh (barra do Safari no iOS). Os dois seletores ficam: o antigo cobre
+   qualquer tela que ainda não tenha sido migrada. */
+[data-skin='novo'] .min-h-dvh.bg-bg,
 [data-skin='novo'] .min-h-screen.bg-bg { background: transparent; }
 
 /* ---------- Vidro ---------- */
@@ -138,7 +141,7 @@
 [data-skin='novo'] aside.w-\[220px\] {
   top: 12px;
   left: 12px;
-  height: calc(100vh - 24px);
+  height: calc(100dvh - 24px);
   border: 1px solid var(--vn-rim);
   border-radius: var(--vn-r-card);
   box-shadow: var(--vn-shadow);

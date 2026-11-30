@@ -95,7 +95,7 @@ export function RelatorioPublicoPage() {
 
   if (carregando && !dados) {
     return (
-      <div className="grid min-h-screen place-items-center bg-bg text-sm text-foreground/50">
+      <div className="grid min-h-dvh place-items-center bg-bg text-sm text-foreground/50">
         <span className="inline-flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin" />
           Carregando relatório…
@@ -106,7 +106,7 @@ export function RelatorioPublicoPage() {
 
   if (erro || !dados) {
     return (
-      <div className="grid min-h-screen place-items-center bg-bg px-4">
+      <div className="grid min-h-dvh place-items-center bg-bg px-4">
         <div className="max-w-sm rounded-2xl bg-card p-6 text-center shadow-sm">
           <Lock className="mx-auto h-6 w-6 text-foreground/30" />
           <p className="mt-3 text-sm font-medium text-foreground">Relatório indisponível</p>
@@ -126,7 +126,7 @@ export function RelatorioPublicoPage() {
   const fonteLeads = d.fonteLeads === 'meta' ? 'do Meta' : d.fonteLeads === 'digitado' ? 'informados no mês' : 'no CRM'
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-bg">
+    <div className="min-h-dvh overflow-x-hidden bg-bg">
       {/* ─────────────── faixa de destaque ─────────────── */}
       <header className="relative overflow-hidden bg-[linear-gradient(135deg,#0b1f4d_0%,#123a8c_55%,#1d5fd6_100%)] text-white">
         {/* brilho decorativo */}

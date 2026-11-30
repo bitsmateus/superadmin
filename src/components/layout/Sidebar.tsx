@@ -538,7 +538,9 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
   return (
     <aside
       className={cn(
-        'fixed left-0 top-0 z-40 flex h-screen w-[220px] flex-col border-r border-line bg-sidebar transition-transform duration-200 ease-out',
+        // pt-safe/pb-safe/pl-safe: no iPhone o topo da gaveta ficava sob a barra de status e o último item
+        // do menu sob a barra inferior (o "home indicator"), que engole o toque.
+        'fixed left-0 top-0 z-40 flex h-dvh w-[220px] flex-col border-r border-line bg-sidebar pb-safe pl-safe pt-safe transition-transform duration-200 ease-out',
         open ? 'translate-x-0' : '-translate-x-full',
       )}
     >

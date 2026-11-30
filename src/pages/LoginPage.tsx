@@ -54,7 +54,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative grid min-h-screen place-items-center overflow-hidden bg-bg px-4">
+    <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-bg px-4">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"

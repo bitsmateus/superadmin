@@ -65,7 +65,7 @@ export function EngeEnvioPage() {
 
 function Moldura({ children, direita }: { children: React.ReactNode; direita?: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-bg text-foreground">
+    <div className="min-h-dvh bg-bg text-foreground">
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0 flex-1">

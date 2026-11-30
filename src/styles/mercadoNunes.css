@@ -18,6 +18,7 @@
   --nn-accent: #c1503f;
 
   min-height: 100vh;
+  min-height: 100dvh; /* iOS: a barra do Safari come o 100vh */
   /* Sem isso a margem de cima do cabeçalho vaza pra fora e aparece uma faixa do fundo do app. */
   display: flow-root;
   color: var(--nn-text);

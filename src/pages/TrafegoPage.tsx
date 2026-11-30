@@ -90,7 +90,7 @@ export function TrafegoPage() {
         titleClassName="text-xl font-semibold lg:text-[36px]"
         breadcrumbs={[{ label: 'Grupo NX Digital', to: '/' }, { label: 'Tráfego' }]}
       />
-      <div className="flex min-h-screen flex-col gap-4 bg-bg px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <div className="flex min-h-dvh flex-col gap-4 bg-bg px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card p-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {ABAS.map((a) => <Pilula key={a.id} ativo={aba === a.id} onClick={() => setAba(a.id)}>{a.label}</Pilula>)}

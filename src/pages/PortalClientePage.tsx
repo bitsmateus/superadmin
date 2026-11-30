@@ -620,7 +620,7 @@ export function PortalClientePage() {
 
   if (carregando || artes === null) {
     return (
-      <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-foreground/60">
+      <div className="flex min-h-dvh items-center justify-center gap-2 text-sm text-foreground/60">
         <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
       </div>
     )
@@ -628,7 +628,7 @@ export function PortalClientePage() {
 
   if (erro || !dados) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-2 px-6 text-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-2 px-6 text-center">
         <h1 className="text-lg font-semibold text-foreground">Link indisponível</h1>
         <p className="max-w-sm text-sm text-foreground/60">
           {erro || 'Esse endereço não está mais válido. Fale com quem te enviou pra receber um novo.'}
@@ -671,7 +671,7 @@ export function PortalClientePage() {
 
   return (
     <div
-      className="min-h-screen px-4 py-6 sm:px-6 sm:py-10"
+      className="min-h-dvh px-4 py-6 sm:px-6 sm:py-10"
       style={{ background: 'linear-gradient(135deg, #1E1B6B 0%, #2B2FB5 55%, #2F5BFF 100%)' }}
     >
       <div className="mx-auto max-w-4xl space-y-5">

@@ -102,7 +102,7 @@ export function PendenciasPublicPage() {
 
   if (client === undefined) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-50 text-sm text-slate-500">
+      <div className="grid min-h-dvh place-items-center bg-slate-50 text-sm text-slate-500">
         Carregando…
       </div>
     )
@@ -110,7 +110,7 @@ export function PendenciasPublicPage() {
 
   if (!token || !client) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-50 px-4">
+      <div className="grid min-h-dvh place-items-center bg-slate-50 px-4">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
           <h1 className="text-lg font-semibold text-slate-900">Link inválido</h1>
           <p className="mt-2 text-sm text-slate-500">
@@ -135,7 +135,7 @@ export function PendenciasPublicPage() {
 
   if (pending.length === 0) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-50 px-4">
+      <div className="grid min-h-dvh place-items-center bg-slate-50 px-4">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
             <CheckCircle2 className="h-6 w-6" />
@@ -253,7 +253,7 @@ export function PendenciasPublicPage() {
   const solvableHere = pending.filter((p) => !briefingOnly.includes(p))
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-dvh bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-4 sm:px-6">
           <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#4F8EF7] text-sm font-semibold text-white">

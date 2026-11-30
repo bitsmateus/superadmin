@@ -21,7 +21,7 @@ function useFonteDoPlayer() {
 
 function Aviso({ texto }: { texto: string }) {
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, fontFamily: 'system-ui, sans-serif', color: '#5b6b82', background: '#eef2f8', textAlign: 'center' }}>
+    <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, fontFamily: 'system-ui, sans-serif', color: '#5b6b82', background: '#eef2f8', textAlign: 'center' }}>
       <p>{texto}</p>
     </div>
   )

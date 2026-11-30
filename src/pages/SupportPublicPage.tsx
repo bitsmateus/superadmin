@@ -82,7 +82,7 @@ export function SupportPublicPage() {
   const [triagePath, setTriagePath] = React.useState<TriagePathEntry[]>([])
 
   return (
-    <div className="min-h-screen bg-bg text-foreground">
+    <div className="min-h-dvh bg-bg text-foreground">
       <Header />
 
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8">

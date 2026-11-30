@@ -1196,7 +1196,7 @@ function fileToDataUrl(file: File): Promise<string> {
 
 function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="min-h-screen w-full px-3 py-6 sm:px-4 sm:py-10" style={{ background: 'linear-gradient(135deg, #1E1B6B 0%, #2B2FB5 55%, #2F5BFF 100%)' }}>
+    <div className="min-h-dvh w-full px-3 py-6 sm:px-4 sm:py-10" style={{ background: 'linear-gradient(135deg, #1E1B6B 0%, #2B2FB5 55%, #2F5BFF 100%)' }}>
       <div className={`mx-auto ${wide ? 'max-w-4xl' : 'max-w-2xl'} rounded-2xl bg-white p-4 shadow-xl sm:p-8`}>{children}</div>
     </div>
   )

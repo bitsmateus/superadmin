@@ -276,7 +276,7 @@ export function BriefingNxPublicPage() {
   // ------------------------------------------------------------------ telas de borda
   if (erro) {
     return (
-      <div className="grid min-h-screen place-items-center p-6 text-center" style={{ background: FUNDO }}>
+      <div className="grid min-h-dvh place-items-center p-6 text-center" style={{ background: FUNDO }}>
         <div className="max-w-md rounded-2xl bg-white p-8 shadow-xl">
           <h1 className="text-xl font-bold text-slate-800">Link indisponível</h1>
           <p className="mt-2 text-sm text-slate-500">Esse endereço não está mais válido. Fale com a equipe da NX pra receber um link novo.</p>
@@ -286,7 +286,7 @@ export function BriefingNxPublicPage() {
   }
   if (!dados) {
     return (
-      <div className="grid min-h-screen place-items-center text-sm text-white" style={{ background: FUNDO }}>
+      <div className="grid min-h-dvh place-items-center text-sm text-white" style={{ background: FUNDO }}>
         <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</span>
       </div>
     )
@@ -294,7 +294,7 @@ export function BriefingNxPublicPage() {
 
   if (tela === 'boas-vindas') {
     return (
-      <div className="min-h-screen w-full px-4 py-10" style={{ background: FUNDO }}>
+      <div className="min-h-dvh w-full px-4 py-10" style={{ background: FUNDO }}>
         <div className="mx-auto max-w-2xl">
           <div className="rounded-2xl bg-white p-6 shadow-xl sm:p-8">
             <img src={logoNx} alt="Grupo NX Digital" className="mb-4 h-14 w-14 rounded-2xl object-cover shadow-sm" />
@@ -329,7 +329,7 @@ export function BriefingNxPublicPage() {
 
   if (tela === 'enviado') {
     return (
-      <div className="min-h-screen w-full px-4 py-10" style={{ background: FUNDO }}>
+      <div className="min-h-dvh w-full px-4 py-10" style={{ background: FUNDO }}>
         <div className="mx-auto max-w-2xl">
           <div className="rounded-2xl bg-white p-8 text-center shadow-xl sm:p-10">
             <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-emerald-100 text-emerald-600">
@@ -360,7 +360,7 @@ export function BriefingNxPublicPage() {
   const respondidas = PERGUNTAS.filter((q) => respostaValida(respostas[q.pergunta])).length
 
   return (
-    <div className="min-h-screen text-slate-900" style={{ background: FUNDO }}>
+    <div className="min-h-dvh text-slate-900" style={{ background: FUNDO }}>
       <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 pt-6 sm:px-6">
         <img src={logoNx} alt="" className="h-10 w-10 rounded-xl object-cover shadow-sm" />
         <div className="min-w-0">

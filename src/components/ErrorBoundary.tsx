@@ -33,7 +33,7 @@ export class ErrorBoundary extends React.Component<
     if (!this.state.hasError) return this.props.children
 
     return (
-      <div className="grid min-h-screen place-items-center bg-bg p-6">
+      <div className="grid min-h-dvh place-items-center bg-bg p-6">
         <div className="w-full max-w-md rounded-2xl border border-line bg-card p-8 text-center shadow-xl">
           <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-xl bg-danger/15 text-danger">
             <AlertTriangle className="h-6 w-6" />

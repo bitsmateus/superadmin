@@ -2007,7 +2007,7 @@ export function LeadBoardsView({ page, tituloDaTela, aoLadoDoTitulo }: LeadBoard
         ) : undefined}
       />
 
-      <div className="flex min-h-screen flex-col bg-card px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <div className="flex min-h-dvh flex-col bg-card px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         {!booted ? (
           <div className="grid min-h-[30vh] place-items-center text-sm text-foreground/50">
             <span className="inline-flex items-center gap-2">

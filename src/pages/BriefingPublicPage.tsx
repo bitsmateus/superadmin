@@ -889,7 +889,7 @@ export function BriefingPublicPage() {
   if (client === undefined) {
     return (
       <div
-        className="grid min-h-screen place-items-center text-sm text-white"
+        className="grid min-h-dvh place-items-center text-sm text-white"
         style={{ background: BRIEFING_GRADIENT }}
       >
         Carregando…
@@ -1118,7 +1118,7 @@ export function BriefingPublicPage() {
   }
 
   return (
-    <div className="min-h-screen text-slate-900" style={{ background: BRIEFING_GRADIENT }}>
+    <div className="min-h-dvh text-slate-900" style={{ background: BRIEFING_GRADIENT }}>
       <BriefingHeader companyName={client.company} siteOnly={siteOnly} />
 
       <main className="mx-auto max-w-5xl px-4 pb-32 pt-8 sm:px-6">
@@ -3371,7 +3371,7 @@ function BriefingHeader({ companyName, siteOnly }: { companyName: string; siteOn
  * dados viram a base de todo o atendimento configurado depois. */
 function BriefingWelcomePage({ onStart, siteOnly }: { onStart: () => void; siteOnly?: boolean }) {
   return (
-    <div className="min-h-screen w-full px-4 py-6 sm:py-10" style={{ background: BRIEFING_GRADIENT }}>
+    <div className="min-h-dvh w-full px-4 py-6 sm:py-10" style={{ background: BRIEFING_GRADIENT }}>
       <div className="mx-auto max-w-2xl">
         <div className="rounded-2xl bg-white p-6 shadow-xl sm:p-8">
           <img src={logoNx} alt="Grupo NX Digital" className="mb-4 h-14 w-14 rounded-2xl object-cover shadow-sm" />
@@ -3409,7 +3409,7 @@ function BriefingWelcomePage({ onStart, siteOnly }: { onStart: () => void; siteO
 function BriefingErrorPage() {
   return (
     <div
-      className="grid min-h-screen place-items-center p-6 text-center"
+      className="grid min-h-dvh place-items-center p-6 text-center"
       style={{ background: BRIEFING_GRADIENT }}
     >
       <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
@@ -3428,7 +3428,7 @@ function BriefingErrorPage() {
 
 function BriefingSuccessPage({ siteOnly }: { siteOnly?: boolean }) {
   return (
-    <div className="min-h-screen w-full px-4 py-10" style={{ background: BRIEFING_GRADIENT }}>
+    <div className="min-h-dvh w-full px-4 py-10" style={{ background: BRIEFING_GRADIENT }}>
       <div className="mx-auto max-w-2xl">
         <div className="rounded-2xl bg-white p-6 text-center shadow-xl sm:p-10">
           <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-green-100 text-3xl">

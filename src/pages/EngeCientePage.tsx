@@ -40,7 +40,7 @@ export function EngeCientePage() {
   }
 
   return (
-    <div className="flex min-h-screen items-start justify-center bg-bg px-4 py-10 text-foreground">
+    <div className="flex min-h-dvh items-start justify-center bg-bg px-4 py-10 text-foreground">
       <div className="w-full max-w-md space-y-4 rounded-xl border border-line bg-card p-5">
         <p className="text-xs font-medium uppercase tracking-wide text-foreground/50">Enge Services · aviso de garantia</p>
         {erro && <p className="text-sm text-danger">{erro}</p>}

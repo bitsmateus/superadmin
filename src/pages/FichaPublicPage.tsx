@@ -72,7 +72,7 @@ export function FichaPublicPage() {
 
   return (
     <div
-      className="min-h-screen w-full px-4 py-6 sm:py-10"
+      className="min-h-dvh w-full px-4 py-6 sm:py-10"
       style={{ background: 'linear-gradient(135deg, #1E1B6B 0%, #2B2FB5 55%, #2F5BFF 100%)' }}
     >
       <div className="mx-auto max-w-2xl">

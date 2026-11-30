@@ -157,7 +157,7 @@ export function NpsPublicPage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-bg text-foreground">
+    <div className="min-h-dvh bg-bg text-foreground">
       <header className="border-b border-line bg-card/40 backdrop-blur">
         <div className="mx-auto max-w-2xl px-4 py-4 flex items-center gap-2">
           <div className="grid h-8 w-8 place-items-center rounded-lg bg-accent/15 ring-1 ring-accent/30">

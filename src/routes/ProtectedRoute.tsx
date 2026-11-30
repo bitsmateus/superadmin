@@ -82,7 +82,7 @@ function primeiroLiberado(c: Contexto): string | null {
 
 function Carregando() {
   return (
-    <div className="grid min-h-screen place-items-center bg-bg text-foreground/55">
+    <div className="grid min-h-dvh place-items-center bg-bg text-foreground/55">
       <span className="inline-flex items-center gap-2 text-sm">
         <Loader2 className="h-4 w-4 animate-spin" />
         Carregando…
@@ -131,7 +131,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
       const destino = primeiroLiberado(ctx)
       if (destino && destino !== location.pathname) return <Navigate to={destino} replace />
       return (
-        <div className="grid min-h-screen place-items-center bg-bg px-6 text-center">
+        <div className="grid min-h-dvh place-items-center bg-bg px-6 text-center">
           <div>
             <p className="text-base font-semibold text-foreground">Nada liberado pra você ainda</p>
             <p className="mt-1 text-sm text-foreground/55">Peça pra um administrador marcar as telas que você usa em Equipe → Permissões.</p>

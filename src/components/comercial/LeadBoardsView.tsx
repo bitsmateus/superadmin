@@ -1409,7 +1409,9 @@ function BoardGroup({
                     row.vendaRevertida ? 'bg-elevate/[0.03] text-foreground/40 line-through decoration-foreground/30' : '',
                     // A Luiza está com a lead agora: linha inteira em lilás bem claro. Vem ANTES do `selected`
                     // pra seleção continuar vencendo (quem marcou precisa ver o que marcou).
-                    row.iaAtiva && !selected ? 'bg-violet-500/[0.07] hover:bg-violet-500/[0.12]' : '',
+                    row.iaAtiva && !selected
+                      ? 'bg-violet-500/[0.07] hover:bg-violet-500/[0.12] dark:bg-violet-400/[0.20] dark:hover:bg-violet-400/[0.28]'
+                      : '',
                     selected ? 'bg-accent/10 hover:bg-accent/15'
                       : row.iaAtiva ? '' : 'hover:bg-accent/[0.04]',
                   )}
@@ -1449,31 +1451,39 @@ function BoardGroup({
                         </div>
                       ) : col.key === 'nome' ? (
                         <div className="flex items-center">
-                          <EditableField
-                            ref={row.id === focusRowId ? (el) => {
-                              if (el) { el.focus(); onFocused() }
-                            } : undefined}
-                            value={row.nome}
-                            onSave={(next) => leadBoardsService.updateRow(row.id, { nome: next })}
-                            className="bg-transparent px-2.5 py-1.5 text-sm font-normal text-foreground"
-                          />
-                          {row.tubarao && (
-                            <span
-                              title="Lead de Tubarão"
-                              className="mr-1.5 shrink-0 rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300"
-                            >
-                              TUBARÃO
-                            </span>
-                          )}
-                          {row.iaAtiva && (
-                            <span
-                              title={`A IA Luiza está com esta lead${row.iaStatus ? `: ${row.iaStatus}` : ''}${
-                                desdeQuando(row.iaAtualizadoEm) ? ` (${desdeQuando(row.iaAtualizadoEm)})` : ''}`}
-                              className="mr-1.5 max-w-[11rem] shrink-0 truncate rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
-                            >
-                              {row.iaStatus || 'com a Luiza'}
-                            </span>
-                          )}
+                          {/* A coluna Nome tem 180px: com as marcas na mesma linha, os `shrink-0` delas comiam o
+                              nome todo. O nome fica na primeira linha, sempre inteiro, e as marcas embaixo. */}
+                          <div className="flex min-w-0 flex-1 flex-col">
+                            <EditableField
+                              ref={row.id === focusRowId ? (el) => {
+                                if (el) { el.focus(); onFocused() }
+                              } : undefined}
+                              value={row.nome}
+                              onSave={(next) => leadBoardsService.updateRow(row.id, { nome: next })}
+                              className="bg-transparent px-2.5 py-1.5 text-sm font-normal text-foreground"
+                            />
+                            {(row.tubarao || row.iaAtiva) && (
+                              <div className="flex min-w-0 items-center gap-1 px-2.5 pb-1">
+                                {row.tubarao && (
+                                  <span
+                                    title="Lead de Tubarão"
+                                    className="shrink-0 rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-700 dark:text-cyan-300"
+                                  >
+                                    TUBARÃO
+                                  </span>
+                                )}
+                                {row.iaAtiva && (
+                                  <span
+                                    title={`A IA Luiza está com esta lead${row.iaStatus ? `: ${row.iaStatus}` : ''}${
+                                      desdeQuando(row.iaAtualizadoEm) ? ` (${desdeQuando(row.iaAtualizadoEm)})` : ''}`}
+                                    className="min-w-0 truncate rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
+                                  >
+                                    {row.iaStatus || 'com a Luiza'}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
                           {origemMostraSelo(row.origem) && (
                             <span
                               title={`Origem: ${rotuloDaOrigem(row.origem)}`}

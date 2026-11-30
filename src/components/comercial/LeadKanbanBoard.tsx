@@ -477,7 +477,7 @@ function KanbanCard({
         // Mesma leitura da lista: a Luiza com a lead deixa o cartão lilás, e o lead de Tubarão ganha faixa na
         // lateral (faixa, não fundo, pra as duas marcas aparecerem juntas). A faixa é a borda esquerda, não
         // box-shadow: o cartão já usa shadow-sm/hover:shadow-md, e uma sombra nova apagaria a elevação dele.
-        row.iaAtiva && 'bg-violet-500/[0.07]',
+        row.iaAtiva && 'bg-violet-500/[0.07] dark:bg-violet-400/[0.20]',
         row.tubarao && 'border-l-[3px] border-l-cyan-500',
       )}
     >

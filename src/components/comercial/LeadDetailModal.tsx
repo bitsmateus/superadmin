@@ -384,32 +384,16 @@ function LeadDetailModalInner({
             <FieldRow icon={<Type className="h-3.5 w-3.5" />} label="Empresa">
               <BoxedField value={row.empresa} onSave={(v) => leadBoardsService.updateRow(row.id, { empresa: v })} />
             </FieldRow>
-            {!suporte && (
-              <FieldRow icon={<Tag className="h-3.5 w-3.5" />} label="Tubarão">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => leadBoardsService.updateRow(row.id, { tubarao: !row.tubarao })}
-                    title={row.tubarao ? 'Desmarcar como lead de Tubarão' : 'Marcar como lead de Tubarão'}
-                    className={cn(
-                      'rounded-md px-2 py-1 text-xs font-semibold transition-colors',
-                      row.tubarao
-                        ? 'bg-cyan-500/15 text-cyan-700 hover:bg-cyan-500/25 dark:text-cyan-300'
-                        : 'bg-elevate/[0.06] text-foreground/55 hover:bg-elevate/[0.12]',
-                    )}
-                  >
-                    {row.tubarao ? 'TUBARÃO' : 'Não é de Tubarão'}
-                  </button>
-                  {/* O que a Luiza está fazendo é só leitura: quem grava é o n8n. */}
-                  {row.iaAtiva && (
-                    <span
-                      title={desdeQuando(row.iaAtualizadoEm) ? `Atualizado ${desdeQuando(row.iaAtualizadoEm)}` : undefined}
-                      className="rounded-md bg-violet-500/15 px-2 py-1 text-xs font-semibold text-violet-700 dark:text-violet-300"
-                    >
-                      {row.iaStatus || 'com a Luiza'}
-                    </span>
-                  )}
-                </div>
+            {/* TUBARÃO não aparece dentro do lead (pedido de 30/11): a marca fica só ao lado do nome, na lista e no Kanban.
+                O que a Luiza está fazendo continua aqui, só leitura (quem grava é o n8n), e só quando ela está com a lead. */}
+            {!suporte && row.iaAtiva && (
+              <FieldRow icon={<Tag className="h-3.5 w-3.5" />} label="IA Luiza">
+                <span
+                  title={desdeQuando(row.iaAtualizadoEm) ? `Atualizado ${desdeQuando(row.iaAtualizadoEm)}` : undefined}
+                  className="rounded-md bg-violet-500/15 px-2 py-1 text-xs font-semibold text-violet-700 dark:text-violet-300"
+                >
+                  {row.iaStatus || 'com a Luiza'}
+                </span>
               </FieldRow>
             )}
             {!modoSimples && !suporte && (

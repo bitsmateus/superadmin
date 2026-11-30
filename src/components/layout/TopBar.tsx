@@ -96,10 +96,10 @@ export function TopBar({ rightSlot, title, subtitle, titleClassName, titleAddon,
               </span>
             ))}
           </nav>
-          {/* O título não leva "…": antes era `truncate`, e no iPhone virava "Agen…" / "CRM LUIS AT…". Agora a
-              linha quebra (o subtítulo e o seletor de abas descem) e o nome da tela aparece inteiro. */}
-          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h1 className={cn('break-words text-foreground', titleClassName ?? 'text-base font-semibold')}>{heading}</h1>
+          {/* No celular/tablet o título não leva "…" (virava "Agen…" / "CRM LUIS AT…"): a linha quebra e o
+              subtítulo desce. No desktop (lg) fica como sempre foi: uma linha só, com truncate. */}
+          <div className={cn('mt-0.5 flex items-baseline gap-x-2 gap-y-1 max-lg:flex-wrap', titleAddon && 'lg:flex-wrap')}>
+            <h1 className={cn('text-foreground max-lg:break-words lg:truncate', titleClassName ?? 'text-base font-semibold')}>{heading}</h1>
             {titleAddon}
             {subtitle && <span className={cn('text-xs text-foreground/40', compacto && 'hidden sm:inline')}>{subtitle}</span>}
           </div>

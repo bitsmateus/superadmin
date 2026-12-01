@@ -1522,7 +1522,10 @@ function BoardGroup({
                            direita, fora do bloco que quebra — antes ele descia sozinho pra outra linha e a linha da
                            tabela dobrava de altura à toa. */
                         <div className="flex items-center gap-1 py-1 pr-1.5">
-                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                         {/* No desktop esta linha NÃO quebra: quem cede é a etiqueta, com [flex-shrink:9999] — ela
+                             encolhe quase dez mil vezes mais rápido que o nome, então trunca antes de o nome perder
+                             um pixel. Só no celular/tablet (max-lg) a etiqueta desce pra linha de baixo. */}
+                         <div className="flex min-w-0 flex-1 items-center gap-x-1.5 gap-y-0.5 max-lg:flex-wrap">
                           <EditableField
                             quebraLinha
                             comecaEditando={row.id === focusRowId}
@@ -1544,7 +1547,7 @@ function BoardGroup({
                           {origemMostraSelo(row.origem) && (
                             <span
                               title={`Origem: ${rotuloDaOrigem(row.origem)}`}
-                              className={SELO_DO_NOME + ' min-w-0 truncate bg-sky-500/15 text-sky-700 dark:text-sky-300'}
+                              className={SELO_DO_NOME + ' min-w-[3.5rem] truncate [flex-shrink:9999] bg-sky-500/15 text-sky-700 dark:text-sky-300'}
                             >
                               {rotuloDaOrigem(row.origem)}
                             </span>
@@ -1553,7 +1556,7 @@ function BoardGroup({
                             <span
                               title={`A IA Luiza está com esta lead${row.iaStatus ? `: ${row.iaStatus}` : ''}${
                                 desdeQuando(row.iaAtualizadoEm) ? ` (${desdeQuando(row.iaAtualizadoEm)})` : ''}`}
-                              className={SELO_DO_NOME + ' min-w-0 truncate bg-violet-500/15 text-violet-700 dark:text-violet-300'}
+                              className={SELO_DO_NOME + ' min-w-[3.5rem] truncate [flex-shrink:9999] bg-violet-500/15 text-violet-700 dark:text-violet-300'}
                             >
                               {row.iaStatus || 'com a Luiza'}
                             </span>
@@ -1569,7 +1572,7 @@ function BoardGroup({
                                 IA Luiza
                               </span>
                             ) : (
-                              <span title="SDR" className={SELO_DO_NOME + ' min-w-0 truncate bg-elevate/[0.06] text-foreground/55'}>
+                              <span title="SDR" className={SELO_DO_NOME + ' min-w-[3.5rem] truncate [flex-shrink:9999] bg-elevate/[0.06] text-foreground/55'}>
                                 {row.sdr}
                               </span>
                             )

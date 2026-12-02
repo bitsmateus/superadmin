@@ -58,7 +58,8 @@ import { formatarResposta, ordemDaPrioridade, passaNaPrioridade, prioridadeExibi
 import { LeadTrashModal } from '@/components/comercial/LeadTrashModal'
 import { LeadTodayPanel } from '@/components/comercial/LeadTodayPanel'
 import { NovaDemandaModal } from '@/components/comercial/NovaDemandaModal'
-import { vendasDoMesPorUltimo } from '@/lib/crmDoSuporte'
+import { ehQuadroDeEntrega, entregaComComissao, mesDeHojeEmBrasilia, mesQueEntrou, vendasDoMesPorUltimo } from '@/lib/crmDoSuporte'
+import { addMonthsToId, monthLabelPt } from '@/hooks/useMonthFilter'
 import { TelefoneOuGrupo } from '@/components/comercial/TelefoneOuGrupo'
 import { LigacoesPainel, PAGINAS_COM_LIGACOES } from '@/components/comercial/LigacoesPainel'
 import { TelefoneAcoes } from '@/components/comercial/TelefoneAcoes'
@@ -1168,6 +1169,46 @@ interface BoardGroupProps {
   crmDoSuporte: boolean
 }
 
+/**
+ * Seletor de mês do quadro de ENTREGAS do CRM do suporte: "‹ Dez/2026 ›" + "Todos os meses", e quantas entregas do mês
+ * geram comissão (as mesmas que aparecem na Comissão Suporte em Vendas). Tipo SUPORTE e card que entrou antes de
+ * 01/11/2026 ficam no quadro mas não contam.
+ */
+function MesDasEntregas({ mes, onChange, comComissao, semComissao }: {
+  mes: string | null; onChange: (m: string | null) => void; comComissao: number; semComissao: number
+}) {
+  const hoje = mesDeHojeEmBrasilia()
+  const atual = mes ?? hoje
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <div className={cn('flex items-center rounded-lg border bg-surface', mes ? 'border-accent/40' : 'border-line opacity-60')}>
+        <button type="button" onClick={() => onChange(addMonthsToId(atual, -1))} className="toque-44 rounded-l-lg p-1 text-foreground/55 hover:bg-elevate/[0.05]" aria-label="Mês anterior">
+          <ChevronLeft className="h-3.5 w-3.5" />
+        </button>
+        <button type="button" onClick={() => onChange(atual)} className="min-w-[5.5rem] px-1.5 text-center text-xs font-semibold text-foreground">
+          {monthLabelPt(atual)}
+        </button>
+        <button type="button" onClick={() => onChange(addMonthsToId(atual, 1))} className="toque-44 rounded-r-lg p-1 text-foreground/55 hover:bg-elevate/[0.05]" aria-label="Próximo mês">
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => onChange(mes ? null : hoje)}
+        className={cn('h-7 rounded-lg border px-2 text-[11px] transition-colors', !mes ? 'border-accent bg-accent/10 font-medium text-accent' : 'border-line text-foreground/55 hover:text-foreground')}
+      >
+        {mes ? 'Todos os meses' : 'Ver por mês'}
+      </button>
+      {mes && (
+        <span className="text-[11px] text-foreground/55" title="As mesmas que aparecem na Comissão Suporte (Vendas) deste mês">
+          <strong className="text-foreground">{comComissao}</strong> {comComissao === 1 ? 'entrega' : 'entregas'} com comissão
+          {semComissao > 0 && <span className="text-foreground/40"> · {semComissao} sem (SUPORTE ou antes de 01/11)</span>}
+        </span>
+      )}
+    </div>
+  )
+}
+
 function BoardGroup({
   board, allBoards, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, focusRowId, onFocused, onCreateRow, onOpenLead, registerScrollEl,
   onTableScroll,
@@ -1218,15 +1259,28 @@ function BoardGroup({
     window.addEventListener('mouseup', onUp)
   }, [onResizeColumn])
   const allRows = useLeadRows(board.id)
+  // CRM do Jean/João: o quadro de ENTREGAS mostra um mês por vez (o mês em que o card entrou nele, horário de Brasília),
+  // a mesma conta da Comissão Suporte em Vendas — "12 entregas em dezembro" aqui é "12 entregas em dezembro" lá.
+  // null = todos os meses.
+  const quadroDeEntregas = crmDoSuporte && ehQuadroDeEntrega(board.name)
+  const [mesDasEntregas, setMesDasEntregas] = React.useState<string | null>(() => mesDeHojeEmBrasilia())
+  const rowsDoMes = React.useMemo(
+    () => (quadroDeEntregas && mesDasEntregas ? allRows.filter((r) => mesQueEntrou(r) === mesDasEntregas) : allRows),
+    [allRows, quadroDeEntregas, mesDasEntregas],
+  )
+  const entregasComComissao = React.useMemo(
+    () => (quadroDeEntregas ? rowsDoMes.filter(entregaComComissao).length : 0),
+    [rowsDoMes, quadroDeEntregas],
+  )
   const rows = React.useMemo(() => {
-    const filtered = allRows.filter((r) =>
+    const filtered = rowsDoMes.filter((r) =>
       matchesSearch(r, search) && (!sdrFilter || r.sdr === sdrFilter) && passaNaMarca(r, marcaFilter) && passaNaPrioridade(r.prioridade, prioridadeFilter) && matchesLeadFilters(r, filterRules),
     )
     return [...filtered].sort((a, b) => {
       const cmp = compareRowsByColumn(a, b, sortBy.key)
       return sortBy.desc ? -cmp : cmp
     })
-  }, [allRows, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy])
+  }, [rowsDoMes, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy])
   const allSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r.id))
 
   // CARREGA POR PARTES. Uma coluna com 2.100 cards punha ~136 mil elementos na tela: abrir levava 5s e
@@ -1235,7 +1289,7 @@ function BoardGroup({
   // "sabe": filtro, ordenação, seleção, totais e exportação continuam usando `rows` inteiro — a fatia
   // é só o que vai pro DOM.
   const [quantasMostrar, setQuantasMostrar] = React.useState(LOTE_DE_LINHAS)
-  React.useEffect(() => { setQuantasMostrar(LOTE_DE_LINHAS) }, [board.id, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy])
+  React.useEffect(() => { setQuantasMostrar(LOTE_DE_LINHAS) }, [board.id, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy, mesDasEntregas])
   const rowsNaTela = React.useMemo(
     () => (rows.length > quantasMostrar ? rows.slice(0, quantasMostrar) : rows),
     [rows, quantasMostrar],
@@ -1352,6 +1406,14 @@ function BoardGroup({
           <span className="h-2 w-2 shrink-0 rounded-full ring-4" style={{ backgroundColor: board.color, boxShadow: `0 0 0 3px ${board.color}1f` }} />
           <BoardNameEditor board={board} />
           <span className="rounded-full bg-elevate/[0.05] px-1.5 py-0.5 text-[11px] font-medium text-foreground/50">{rows.length}</span>
+          {quadroDeEntregas && (
+            <MesDasEntregas
+              mes={mesDasEntregas}
+              onChange={setMesDasEntregas}
+              comComissao={entregasComComissao}
+              semComissao={rowsDoMes.length - entregasComComissao}
+            />
+          )}
           <input
             type="color"
             value={board.color}
@@ -1373,7 +1435,11 @@ function BoardGroup({
           </button>
         </div>
         {/* Fechado, o quadro vira um "resumo" — mostra o total pra não precisar abrir só pra contar. */}
-        {!open && <p className="ml-7 mt-0.5 text-[11px] text-foreground/40">{rows.length} Nome</p>}
+        {!open && (
+          <p className="ml-7 mt-0.5 text-[11px] text-foreground/40">
+            {rows.length} Nome{quadroDeEntregas && mesDasEntregas ? ` em ${monthLabelPt(mesDasEntregas)}` : ''}
+          </p>
+        )}
       </div>
 
       {open && (

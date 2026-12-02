@@ -196,8 +196,11 @@ html {
 }
 
 /* NUNCA rolar a página inteira pro lado no celular: tabela larga e Kanban rolam DENTRO do container
-   deles (cada um já tem overflow-x próprio), não arrastando a tela toda. */
-@media (max-width: 1023px) {
+   deles (cada um já tem overflow-x próprio), não arrastando a tela toda.
+   O `screen` é obrigatório: no papel a folha A4 tem 794px de largura e também cai em "max-width: 1023px".
+   Com isto valendo na impressão, o <body> (altura 100%) vira área de rolagem e só a PRIMEIRA folha sai —
+   foi o que quebrou a fila de plaquinhas do Mercado Nunes. */
+@media screen and (max-width: 1023px) {
   html,
   body {
     overflow-x: hidden;

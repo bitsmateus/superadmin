@@ -193,7 +193,7 @@ export const pontosService = {
   importar: (p: PedidoDeImportacao) => api.post<{ id: string; novos: number; atualizados: number; ignorados: number }>('/api/pontos/importacoes', p),
   importacoes: () => api.get<Importacao[]>('/api/pontos/importacoes'),
   desfazerImportacao: (id: string) => api.post<{ ok: true; removidas: number; devolvidas: number }>(`/api/pontos/importacoes/${id}/desfazer`),
-  relatorio: (p: { colaboradorId: string; de: string; ate: string; formato: 'csv' | 'pdf' }) => api.postForBlob('/api/pontos/relatorio', p),
+  relatorio: (p: { colaboradorId: string; de: string; ate: string; formato: 'csv' | 'pdf'; semExtra?: boolean }) => api.postForBlob('/api/pontos/relatorio', p),
 }
 
 // ───────────── formatação ─────────────

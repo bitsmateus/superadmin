@@ -10,7 +10,7 @@ import { planejarImportacao, type BatidaExistente, type Decisao } from './import
 import { pontosMigrado } from './migracao.js';
 import { lerPlanilha, validarArquivo, vincularNome, type LeituraDaPlanilha, type Mapeamento, type PapelColuna } from './planilha.js';
 import { compararComResumo } from './conferencia.js';
-import { relatorioCsv, relatorioHtml } from './relatorio.js';
+import { relatorioCsv, relatorioHtml, semHorasExtras } from './relatorio.js';
 
 /**
  * Financeiro > Pontos — todas as rotas em /api/pontos. SÓ quem vê o Financeiro (admin dono do financeiro: o mesmo
@@ -688,16 +688,19 @@ export async function pontosRoutes(app: FastifyInstance) {
   });
 
   // ── relatório (CSV / PDF) ──
-  app.post<{ Body: { colaboradorId?: string; de?: string; ate?: string; formato?: string } }>('/api/pontos/relatorio', auth, async (req, reply) => {
+  app.post<{ Body: { colaboradorId?: string; de?: string; ate?: string; formato?: string; semExtra?: boolean } }>('/api/pontos/relatorio', auth, async (req, reply) => {
     const { colaboradorId, de, ate } = req.body ?? {};
     if (!colaboradorId || !de || !ate || !DIA.test(de) || !DIA.test(ate) || ate < de) return reply.status(400).send({ message: 'Colaborador e período obrigatórios.' });
     const c = await queryOne<ColabRow>(`${SELECT_COLAB} WHERE id = $1`, [colaboradorId]);
     if (!c) return reply.status(404).send({ message: 'Colaborador não encontrado.' });
     const dados = await dadosParaCalculo([c.id], de, ate);
     const { dias, resumo } = calcularDoColaborador(c, de, ate, dados);
-    const rel = { colaborador: c.nome, inicio: de, fim: ate, dias, resumo, bancoAcumuladoMinutos: await bancoAcumulado(c, ate), valorHoraCentavos: valorHora(cfgDe(c)), cfg: cfgDe(c) };
-    const base = `ponto-${c.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}-${de}-a-${ate}`;
-    await auditar('relatorio_exportado', { colaboradorId, de, ate, formato: req.body.formato === 'pdf' ? 'pdf' : 'csv' }, req.user as Usuario);
+    const completo = { colaborador: c.nome, inicio: de, fim: ate, dias, resumo, bancoAcumuladoMinutos: await bancoAcumulado(c, ate), valorHoraCentavos: valorHora(cfgDe(c)), cfg: cfgDe(c) };
+    // "Sem hora extra" (escolhido na hora de baixar): o tempo além do horário não entra no espelho.
+    const semExtra = req.body.semExtra === true;
+    const rel = semExtra ? semHorasExtras(completo) : completo;
+    const base = `ponto-${c.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}-${de}-a-${ate}${semExtra ? '-sem-hora-extra' : ''}`;
+    await auditar('relatorio_exportado', { colaboradorId, de, ate, formato: req.body.formato === 'pdf' ? 'pdf' : 'csv', semExtra }, req.user as Usuario);
     if (req.body.formato === 'pdf') {
       // A4 deitado: o espelho tem 12 colunas (com Banco, Saída antecipada e Observações).
       const pdf = await renderFullHtmlToPdf(relatorioHtml(rel), { width: '297mm', height: '210mm' });

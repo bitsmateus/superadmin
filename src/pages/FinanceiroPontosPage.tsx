@@ -13,6 +13,7 @@ import { FeriadosModal } from '@/components/pontos/FeriadosModal'
 import { ImportacoesModal } from '@/components/pontos/ImportacoesModal'
 import { ImportarPontosModal } from '@/components/pontos/ImportarPontosModal'
 import { useAuth } from '@/hooks/useAuth'
+import { useOutsideClose } from '@/hooks/useOutsideClose'
 import { canSeeFinancials } from '@/services/supabase'
 import { cn } from '@/lib/utils'
 import {
@@ -94,11 +95,11 @@ export function FinanceiroPontosPage() {
 
   const atual = dados?.find((d) => d.colaborador.id === aba) ?? null
 
-  const exportar = async (formato: 'csv' | 'pdf') => {
+  const exportar = async (formato: 'csv' | 'pdf', semExtra = false) => {
     if (!atual) return
     try {
-      const blob = await pontosService.relatorio({ colaboradorId: atual.colaborador.id, de, ate, formato })
-      baixarBlob(blob, `ponto-${atual.colaborador.nome}-${de}-a-${ate}.${formato}`)
+      const blob = await pontosService.relatorio({ colaboradorId: atual.colaborador.id, de, ate, formato, semExtra })
+      baixarBlob(blob, `ponto-${atual.colaborador.nome}-${de}-a-${ate}${semExtra ? '-sem-hora-extra' : ''}.${formato}`)
     } catch (e) {
       toast.error((e as Error).message || 'Não deu pra exportar.')
     }
@@ -170,7 +171,7 @@ export function FinanceiroPontosPage() {
 
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <Button variant="secondary" size="sm" leftIcon={<Download className="h-4 w-4" />} onClick={() => void exportar('csv')}>Exportar CSV</Button>
-                  <Button variant="secondary" size="sm" leftIcon={<FileText className="h-4 w-4" />} onClick={() => void exportar('pdf')}>Exportar PDF</Button>
+                  <EscolhaDoPdf onEscolher={(semExtra) => void exportar('pdf', semExtra)} />
                 </div>
 
                 <TabelaDias dias={atual.dias} ajustesPorDia={new Set(atual.ajustes.map((a) => a.data))} onAjustar={setDiaAjuste} />
@@ -319,6 +320,37 @@ function TabelaDias({ dias, ajustesPorDia, onAjustar }: { dias: DiaPonto[]; ajus
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** "Exportar PDF" abre a escolha: com hora extra (completo) ou sem hora extra (o tempo além do horário não entra). */
+function EscolhaDoPdf({ onEscolher }: { onEscolher: (semExtra: boolean) => void }) {
+  const [aberto, setAberto] = React.useState(false)
+  const ref = React.useRef<HTMLDivElement>(null)
+  useOutsideClose(ref, aberto, () => setAberto(false))
+  const opcao = (semExtra: boolean, titulo: string, detalhe: string) => (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => { setAberto(false); onEscolher(semExtra) }}
+      className="block w-full rounded-md px-3 py-2 text-left hover:bg-elevate/[0.05]"
+    >
+      <span className="block text-sm font-medium text-foreground">{titulo}</span>
+      <span className="block text-xs text-foreground/55">{detalhe}</span>
+    </button>
+  )
+  return (
+    <div ref={ref} className="relative">
+      <Button variant="secondary" size="sm" leftIcon={<FileText className="h-4 w-4" />} onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto}>
+        Exportar PDF
+      </Button>
+      {aberto && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-72 rounded-lg border border-line bg-card p-1.5 shadow-xl">
+          {opcao(false, 'Com hora extra', 'Completo: horas extras e o valor a pagar')}
+          {opcao(true, 'Sem hora extra', 'O tempo além do horário não entra no PDF')}
+        </div>
+      )}
     </div>
   )
 }

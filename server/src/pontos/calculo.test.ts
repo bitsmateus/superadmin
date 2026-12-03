@@ -523,3 +523,25 @@ test('atraso e saída antecipada viram desconto em R$ quando o cadastro diz "din
   assert.equal(noBanco.bancoMinutos, -35);
   assert.equal(noBanco.descontoCentavos, 0);
 });
+
+test('desconto manual em R$ não cobra de novo o tempo que as batidas já descontaram (30/11: saiu 15:06 pra entrevista)', () => {
+  const cfg = { ...CFG, saldoNegativoDestino: 'dinheiro' as const };
+  const d = (b: string[], ajustes: Parameters<typeof calcularDia>[0]['ajustes']) =>
+    calcularDia({ data: '2026-11-30', batidas: b, cfg, coberto: true, ultimoDiaLido: '2026-11-30', hoje: '2026-12-03', ajustes });
+  const valor = (min: number) => Math.round((min * 1000) / 60);
+  // Saiu 15:06 (2h54 antes): só as 2h54. O manual de 2h fica dentro delas.
+  const entrevista = d(['08:05', '12:03', '13:30', '15:06'], [{ tipo: 'descontar_horas', minutos: 120, destino: 'dinheiro', motivo: '2 horas fora, entrevista' }]);
+  assert.equal(entrevista.saldoMinutos, -174);
+  assert.equal(entrevista.descontoCentavos, valor(174));
+  assert.ok(entrevista.avisos.some((a) => /já descontado pelas batidas/.test(a)));
+  // Manual maior que o das batidas: cobra só a diferença (3h manual, 2h54 nas batidas -> mais 0h06).
+  const maior = d(['08:05', '12:03', '13:30', '15:06'], [{ tipo: 'descontar_horas', minutos: 180, destino: 'dinheiro' }]);
+  assert.equal(maior.descontoCentavos, valor(174) + valor(6));
+  // Dia certinho nas batidas: o manual cobra inteiro (como o 24/11 do Jean, 4h).
+  const certinho = d(['08:00', '12:00', '13:30', '18:00'], [{ tipo: 'descontar_horas', minutos: 240, destino: 'dinheiro' }]);
+  assert.equal(certinho.descontoCentavos, valor(240));
+  // Manual do banco não muda.
+  const banco = d(['08:05', '12:03', '13:30', '15:06'], [{ tipo: 'descontar_horas', minutos: 120, destino: 'banco' }]);
+  assert.equal(banco.descontoCentavos, valor(174));
+  assert.equal(banco.bancoMinutos, -120);
+});

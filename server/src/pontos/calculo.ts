@@ -319,13 +319,28 @@ export function calcularDia(e: EntradaDoDia): DiaCalculado {
   let bancoMin = 0;
   let dinheiroCentavos = 0;
   const avisos = [...dia.avisos];
+  const hm = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+  // O tempo que as batidas JÁ descontaram em R$ (atraso, saída antecipada, falta): o desconto manual em R$ do mesmo dia
+  // cobre esse tempo primeiro e só cobra o que passar dele — senão a mesma ausência sai duas vezes do salário
+  // (ex.: 30/11, saiu 15:06 pra entrevista = 2h54 pelas batidas; o manual "2h fora, entrevista" não soma mais 2h).
+  let jaNasBatidas = dia.descontoCentavos > 0 && dia.saldoMinutos < 0 ? -dia.saldoMinutos : 0;
   for (const d of descontos) {
     const min = Math.round(Number(d.minutos));
     // Sem destino vale o salário (R$); "banco" tira do banco de horas.
     const doBanco = d.destino === 'banco';
-    if (doBanco) bancoMin += min;
-    else dinheiroCentavos += Math.round((min * vh) / 60);
-    avisos.push(`Desconto manual de ${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')} ${doBanco ? 'do banco de horas' : 'do salário (R$)'}${d.motivo ? `: ${d.motivo}` : ''}.`);
+    const base = `Desconto manual de ${hm(min)} ${doBanco ? 'do banco de horas' : 'do salário (R$)'}${d.motivo ? `: ${d.motivo}` : ''}`;
+    if (doBanco) {
+      bancoMin += min;
+      avisos.push(`${base}.`);
+      continue;
+    }
+    const coberto = Math.min(min, jaNasBatidas);
+    jaNasBatidas -= coberto;
+    const cobrar = min - coberto;
+    dinheiroCentavos += Math.round((cobrar * vh) / 60);
+    if (!coberto) avisos.push(`${base}.`);
+    else if (!cobrar) avisos.push(`${base} (já descontado pelas batidas do dia, não cobrado de novo).`);
+    else avisos.push(`${base} (${hm(coberto)} já descontadas pelas batidas; cobradas mais ${hm(cobrar)}).`);
   }
   return {
     ...dia,

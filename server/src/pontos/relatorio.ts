@@ -96,7 +96,8 @@ export function porQueDesconto(d: DiaCalculado, cfg?: ConfigColaborador): string
   else if (d.status === 'manha_sem_batida' && d.descontoCentavos > 0 && !manual.length) partes.push('manhã sem batida descontada');
   else if (d.status === 'tarde_sem_batida' && d.descontoCentavos > 0 && !manual.length) partes.push('tarde sem batida descontada');
   else if (d.ajustes.includes('descontar_saldo')) partes.push(`saldo negativo do dia (${formatarMinutos(d.saldoMinutos)}) convertido em desconto`);
-  else if (d.status === 'atraso' && d.descontoCentavos > 0 && !manual.length) {
+  // Com desconto manual no dia, o das batidas continua valendo (o manual só cobra o que passar dele, ver calcularDia).
+  else if (d.status === 'atraso' && d.descontoCentavos > 0 && d.saldoMinutos < 0) {
     partes.push(`${deOndeVeioOSaldo(d, cfg) || 'atraso/saída antecipada'}: ${formatarMinutos(-d.saldoMinutos)} descontadas`);
   }
   for (const m of manual) partes.push(m.replace(/\.$/, ''));

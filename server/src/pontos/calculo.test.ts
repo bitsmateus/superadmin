@@ -487,3 +487,14 @@ test('a regra do almoço não mexe no dia em andamento (hoje / último dia lido)
   assert.equal(dia(['08:00', '10:00', '18:00']).status, 'incompleto'); // 10:00 não é de almoço
   assert.equal(dia(['08:00', '12:00', '13:30']).status, 'incompleto'); // dia fechado, mas a última batida é a volta: falta a saída
 });
+
+test('relatório: o atraso do dia aparece pela parte que de fato atrasou (chegada x almoço x saída)', async () => {
+  const { deOndeVeioOSaldo } = await import('./relatorio.js');
+  // 23/11: chegou 09:48, não bateu a saída pro almoço (considerada 12:00), voltou 13:30, saiu 18:08.
+  const d = calcularDia({ data: '2026-11-23', batidas: ['09:48', '13:30', '18:08'], cfg: CFG, coberto: true, ultimoDiaLido: '2026-11-30', hoje: '2026-12-03' });
+  assert.equal(d.saldoMinutos, -100);
+  assert.equal(deOndeVeioOSaldo(d, CFG), 'chegou 1h48 depois (09:48)');
+  assert.ok(d.avisos.some((a) => /Não muda o saldo/.test(a)));
+  const e = calcularDia({ data: '2026-11-24', batidas: ['08:00', '11:40', '13:50', '17:05'], cfg: CFG, coberto: true, ultimoDiaLido: '2026-11-30', hoje: '2026-12-03' });
+  assert.equal(deOndeVeioOSaldo(e, CFG), 'saiu pro almoço 0h20 antes (11:40), voltou do almoço 0h20 depois (13:50), saiu 0h55 antes (17:05)');
+});

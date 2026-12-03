@@ -359,10 +359,10 @@ function calcularDiaBase(e: EntradaDoDia): DiaCalculado {
     const [p0, p1, p2] = efetivas;
     if (p0 < almocoIniCfg && p1 >= volta - 30 && p1 <= volta + 120 && p2 > p1) {
       efetivas.splice(1, 0, almocoIniCfg);
-      avisos.push(`Faltou a batida de saída pro almoço: considerada ${paraHora(almocoIniCfg)} (o almoço não conta).`);
+      avisos.push(`Não bateu a saída pro almoço: considerada ${paraHora(almocoIniCfg)}. Não muda o saldo (o almoço não conta).`);
     } else if (p0 < almocoIniCfg && p1 >= almocoIniCfg - 30 && p1 <= almocoIniCfg + 30 && p2 >= volta + 30) {
       efetivas.splice(2, 0, volta);
-      avisos.push(`Faltou a batida de volta do almoço: considerada ${paraHora(volta)} (o almoço não conta).`);
+      avisos.push(`Não bateu a volta do almoço: considerada ${paraHora(volta)}. Não muda o saldo (o almoço não conta).`);
     }
   }
   const n = efetivas.length;

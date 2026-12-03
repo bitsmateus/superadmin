@@ -39,7 +39,7 @@ export function observacoesDoDia(d: DiaCalculado): string {
 }
 
 /** Por que o dia mexeu no banco de horas (texto curto). */
-export function porQueBanco(d: DiaCalculado): string {
+export function porQueBanco(d: DiaCalculado, cfg?: ConfigColaborador): string {
   const partes: string[] = [];
   if (d.bancoMinutos > 0) partes.push(d.extraMinutos ? 'hora extra pro banco' : 'saldo positivo');
   if (d.bancoMinutos < 0) {
@@ -48,13 +48,44 @@ export function porQueBanco(d: DiaCalculado): string {
     else if (d.status === 'falta') partes.push('falta mandada pro banco (sem desconto em R$)');
     else if (d.status === 'folga') partes.push('compensação (folga)');
     else {
-      if (d.atrasoMinutos > 0) partes.push(`chegou ${formatarMinutos(d.atrasoMinutos)} depois`);
-      if (d.saidaAntecipadaMinutos > 0) partes.push(`saiu ${formatarMinutos(d.saidaAntecipadaMinutos)} antes`);
-      if (!partes.length) partes.push('trabalhou menos que o previsto');
+      const deOnde = deOndeVeioOSaldo(d, cfg);
+      partes.push(deOnde || 'trabalhou menos que o previsto');
     }
   }
   if (d.avisos.some((a) => a.startsWith('Desconto manual') && a.includes('do banco de horas'))) partes.push('desconto manual do banco');
   return partes.join('; ');
+}
+
+const minutosDe = (hora: string | null | undefined): number | null => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hora ?? '').trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+
+/**
+ * De onde veio o atraso/saída antecipada do dia, cada parte com o horário: "chegou 1h48 depois (09:48)",
+ * "voltou do almoço 0h20 depois (13:50)", "saiu 0h55 antes (17:05)". Sem o cadastro de horários, só os totais.
+ */
+export function deOndeVeioOSaldo(d: DiaCalculado, cfg?: ConfigColaborador): string {
+  const b = d.batidas.map(minutosDe);
+  const ent = minutosDe(cfg?.entradaPrevista);
+  const sai = minutosDe(cfg?.saidaPrevista);
+  const alm = minutosDe(cfg?.intervaloInicio ?? null);
+  const volta = alm != null && cfg?.intervaloMinutos ? alm + cfg.intervaloMinutos : null;
+  if (!cfg || ent == null || sai == null || b.some((x) => x == null) || !b.length) {
+    return [
+      d.atrasoMinutos > 0 ? `atraso de ${formatarMinutos(d.atrasoMinutos)}` : '',
+      d.saidaAntecipadaMinutos > 0 ? `saída antecipada de ${formatarMinutos(d.saidaAntecipadaMinutos)}` : '',
+    ].filter(Boolean).join(', ');
+  }
+  const p = b as number[];
+  const partes: string[] = [];
+  const quatro = p.length >= 4 && alm != null && volta != null;
+  if (p[0] > ent) partes.push(`chegou ${formatarMinutos(p[0] - ent)} depois (${d.batidas[0]})`);
+  if (quatro && p[1] < alm!) partes.push(`saiu pro almoço ${formatarMinutos(alm! - p[1])} antes (${d.batidas[1]})`);
+  if (quatro && p[2] > volta!) partes.push(`voltou do almoço ${formatarMinutos(p[2] - volta!)} depois (${d.batidas[2]})`);
+  const ultima = p[p.length - 1];
+  if (ultima < sai) partes.push(`saiu ${formatarMinutos(sai - ultima)} antes (${d.batidas[d.batidas.length - 1]})`);
+  return partes.join(', ');
 }
 
 /** Por que o dia teve desconto em R$ (texto curto). */
@@ -134,7 +165,8 @@ export function relatorioHtml(r: DadosDoRelatorio): string {
     // Situação + o motivo do desconto que não vem de lançamento manual (falta, saldo convertido, DSR) + os avisos do dia
     // (o desconto manual já está nos avisos: não repete).
     const motivo = porQueDesconto(d).split('; ').filter((x) => x && !x.startsWith('Desconto manual')).join('; ')
-    const obs = [status(d), motivo, observacoesDoDia(d)].filter(Boolean).join(' · ');
+    const deOnde = d.status === 'atraso' ? deOndeVeioOSaldo(d, cfg) : ''
+    const obs = [deOnde ? `${status(d)}: ${deOnde}` : status(d), motivo, observacoesDoDia(d)].filter(Boolean).join(' · ');
     return `
     <tr class="${d.status}">
       <td>${dataBr(d.data)}</td><td>${DIAS[d.diaSemana]}</td><td class="bat">${esc(d.batidas.join(' ')) || '—'}</td>
@@ -150,7 +182,7 @@ export function relatorioHtml(r: DadosDoRelatorio): string {
 
   const listaBanco = doBanco.length
     ? `<table class="mini"><thead><tr><th>Data</th><th>Banco</th><th>Por quê</th></tr></thead><tbody>${doBanco.map((d) =>
-      `<tr><td>${dataBr(d.data)}</td><td class="${d.bancoMinutos < 0 ? 'neg' : 'pos'}">${h(d.bancoMinutos)}</td><td>${esc(porQueBanco(d))}</td></tr>`).join('')}
+      `<tr><td>${dataBr(d.data)}</td><td class="${d.bancoMinutos < 0 ? 'neg' : 'pos'}">${h(d.bancoMinutos)}</td><td>${esc(porQueBanco(d, cfg))}</td></tr>`).join('')}
       <tr class="total"><td>Total</td><td class="${res.bancoMinutos < 0 ? 'neg' : 'pos'}">${h(res.bancoMinutos)}</td><td></td></tr></tbody></table>`
     : '<p class="nada">Nenhum dia mexeu no banco de horas no período.</p>';
 

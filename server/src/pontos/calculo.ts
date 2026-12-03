@@ -338,8 +338,9 @@ export function calcularDia(e: EntradaDoDia): DiaCalculado {
     jaNasBatidas -= coberto;
     const cobrar = min - coberto;
     dinheiroCentavos += Math.round((cobrar * vh) / 60);
+    // Coberto inteiro pelas batidas: não aparece no espelho nem no PDF (o desconto do dia é só o das batidas).
     if (!coberto) avisos.push(`${base}.`);
-    else if (!cobrar) avisos.push(`${base} (já descontado pelas batidas do dia, não cobrado de novo).`);
+    else if (!cobrar) continue;
     else avisos.push(`${base} (${hm(coberto)} já descontadas pelas batidas; cobradas mais ${hm(cobrar)}).`);
   }
   return {

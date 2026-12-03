@@ -533,7 +533,8 @@ test('desconto manual em R$ não cobra de novo o tempo que as batidas já descon
   const entrevista = d(['08:05', '12:03', '13:30', '15:06'], [{ tipo: 'descontar_horas', minutos: 120, destino: 'dinheiro', motivo: '2 horas fora, entrevista' }]);
   assert.equal(entrevista.saldoMinutos, -174);
   assert.equal(entrevista.descontoCentavos, valor(174));
-  assert.ok(entrevista.avisos.some((a) => /já descontado pelas batidas/.test(a)));
+  // E não aparece como desconto manual no dia (só a saída antecipada).
+  assert.ok(!entrevista.avisos.some((a) => /Desconto manual/.test(a)));
   // Manual maior que o das batidas: cobra só a diferença (3h manual, 2h54 nas batidas -> mais 0h06).
   const maior = d(['08:05', '12:03', '13:30', '15:06'], [{ tipo: 'descontar_horas', minutos: 180, destino: 'dinheiro' }]);
   assert.equal(maior.descontoCentavos, valor(174) + valor(6));

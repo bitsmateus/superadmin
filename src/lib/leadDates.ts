@@ -1,3 +1,5 @@
+import { ehQuadroDeFollowUpAgendado, retomarHoje } from './followUpAgendado'
+
 /** "Hoje" no fuso local, no formato "YYYY-MM-DD" — pra comparar com datas salvas nos leads. */
 export function todayKey(): string {
   const d = new Date()
@@ -63,7 +65,7 @@ export function classifyLeadToday<T extends { id: string; retornar: string; reto
   row: T,
   diaContatoUpdatedAt: string | undefined,
   today: string,
-): { naoAtualizado: boolean; atrasado: boolean; reuniaoHoje: boolean; propostaHoje: boolean } {
+): { naoAtualizado: boolean; atrasado: boolean; reuniaoHoje: boolean; propostaHoje: boolean; retomarHoje: boolean } {
   // Por CALENDÁRIO, não por janela de 24h corrida: se "Dia de contato" não foi tocado HOJE (nem
   // nunca, se diaContatoUpdatedAt vier vazio), conta como não atualizado assim que o dia vira —
   // uma janela rolante de 24h a partir do último toque só ia disparar horas depois da meia-noite,
@@ -72,6 +74,9 @@ export function classifyLeadToday<T extends { id: string; retornar: string; reto
   const retornarKey = dateKey(row.retornar)
   const atrasado = normalizaStatus(row.status) === normalizaStatus(ATRASADO_STATUS) && !!retornarKey && retornarKey >= ATRASADO_CUTOFF && retornarKey < today && !row.retornado
   const reuniaoHoje = dateKey(row.agendamento) === today
-  const propostaHoje = retornarKey === today && !row.retornado
-  return { naoAtualizado, atrasado, reuniaoHoje, propostaHoje }
+  // "Follow-up Agendado" (o lead pediu pra ser chamado numa data) não é proposta: vai pro "Retomar hoje", com os
+  // atrasados junto (ver followUpAgendado.ts).
+  const agendado = ehQuadroDeFollowUpAgendado(row.status)
+  const propostaHoje = !agendado && retornarKey === today && !row.retornado
+  return { naoAtualizado, atrasado, reuniaoHoje, propostaHoje, retomarHoje: retomarHoje(row, today) }
 }

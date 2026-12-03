@@ -1,9 +1,10 @@
 import * as React from 'react'
-import { AlertTriangle, CalendarCheck2, Clock, FileText, ChevronRight, HelpCircle, ListTodo, PlayCircle } from 'lucide-react'
+import { AlertTriangle, CalendarCheck2, CalendarClock, Clock, FileText, ChevronRight, HelpCircle, ListTodo, PlayCircle } from 'lucide-react'
 import { useOutsideClose } from '@/hooks/useOutsideClose'
 import { useLeadActivity } from '@/hooks/useLeadActivity'
 import { todayKey, classifyLeadToday, propostaParada, DIAS_PROPOSTA_PARADA } from '@/lib/leadDates'
 import { cn } from '@/lib/utils'
+import { ehQuadroDeFollowUpAgendado } from '@/lib/followUpAgendado'
 import type { LeadBoard, LeadRow } from '@/types/leadBoard'
 
 export interface StatCard {
@@ -175,6 +176,7 @@ function PainelDoComercial({ rows, boards, onOpenLead, closer = false }: Omit<Le
     const atrasados: LeadRow[] = []
     const reunioesHoje: LeadRow[] = []
     const propostasHoje: LeadRow[] = []
+    const retomarHoje: LeadRow[] = []
     const inPrimeiroContato = (r: LeadRow) => primeiroContatoIds.size === 0 || primeiroContatoIds.has(r.boardId)
     const inReuniaoAgendada = (r: LeadRow) => reuniaoAgendadaIds.size === 0 || reuniaoAgendadaIds.has(r.boardId)
     for (const r of rows) {
@@ -183,8 +185,9 @@ function PainelDoComercial({ rows, boards, onOpenLead, closer = false }: Omit<Le
       if (c.atrasado) atrasados.push(r)
       if (c.reuniaoHoje && inReuniaoAgendada(r)) reunioesHoje.push(r)
       if (c.propostaHoje) propostasHoje.push(r)
+      if (c.retomarHoje) retomarHoje.push(r)
     }
-    return { naoAtualizados, atrasados, reunioesHoje, propostasHoje }
+    return { naoAtualizados, atrasados, reunioesHoje, propostasHoje, retomarHoje }
   }, [rows, today, activityById, ultimaAtividadeById, closer, primeiroContatoIds, reuniaoAgendadaIds])
 
   const cards: StatCard[] = [
@@ -195,9 +198,14 @@ function PainelDoComercial({ rows, boards, onOpenLead, closer = false }: Omit<Le
     { key: 'reunioes', icon: <CalendarCheck2 className="h-4 w-4" />, label: 'Reuniões de hoje', tone: 'text-accent bg-accent/10', matches: groups.reunioesHoje },
     { key: 'propostas', icon: <FileText className="h-4 w-4" />, label: 'Propostas p/ retornar hoje', tone: 'text-success bg-success/10', matches: groups.propostasHoje },
   ]
+  // Só onde existe o quadro "Follow-up Agendado" (CRM do Luis): quem pediu pra ser chamado hoje, mais os atrasados.
+  const temFollowUpAgendado = boards.some((b) => ehQuadroDeFollowUpAgendado(b.name))
+  if (temFollowUpAgendado) {
+    cards.push({ key: 'retomar', icon: <CalendarClock className="h-4 w-4" />, label: 'Retomar hoje (follow-up agendado)', tone: 'text-sky-500 bg-sky-500/10', matches: groups.retomarHoje })
+  }
 
   return (
-    <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className={cn('mb-4 grid grid-cols-2 gap-3', temFollowUpAgendado ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
       {cards.map((c) => (
         <TodayStatCard key={c.key} card={c} boards={boards} onOpenLead={onOpenLead} />
       ))}

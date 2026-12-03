@@ -214,5 +214,7 @@ export function exigenciasDoStatus(statusOuQuadro: string): { sempre: CampoDoPop
   if (n.includes('reuniaoagendada')) return { sempre: ['agendamento', 'agendadoPor'], seFaltar: ['origem'] }
   if (n.includes('propostaenviada')) return { sempre: [], seFaltar: ['retornar', 'valorMrr', 'valorImplementacao'] }
   if (n.startsWith('vendido')) return { sempre: [], seFaltar: ['valorMrr', 'valorImplementacao', 'fidelidade', 'origem'] }
+  // Follow-up Agendado: o lead pediu "me retorna tal data" — pergunta a data toda vez que entra (vem a que já tiver).
+  if (n.startsWith('followupagendado')) return { sempre: ['retornar'], seFaltar: [] }
   return null
 }

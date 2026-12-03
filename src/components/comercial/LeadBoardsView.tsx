@@ -59,6 +59,8 @@ import { LeadTrashModal } from '@/components/comercial/LeadTrashModal'
 import { LeadTodayPanel } from '@/components/comercial/LeadTodayPanel'
 import { NovaDemandaModal } from '@/components/comercial/NovaDemandaModal'
 import { ehQuadroDeEntrega, entregaComComissao, mesDeHojeEmBrasilia, mesQueEntrou, vendasDoMesPorUltimo } from '@/lib/crmDoSuporte'
+import { FAIXAS, ROTULO_DA_FAIXA, contarPorFaixa, ehQuadroDeFollowUpAgendado, faixaDoRetorno, type Faixa } from '@/lib/followUpAgendado'
+import { todayKey } from '@/lib/leadDates'
 import { addMonthsToId, monthLabelPt } from '@/hooks/useMonthFilter'
 import { TelefoneOuGrupo } from '@/components/comercial/TelefoneOuGrupo'
 import { LigacoesPainel, PAGINAS_COM_LIGACOES } from '@/components/comercial/LigacoesPainel'
@@ -1209,6 +1211,43 @@ function MesDasEntregas({ mes, onChange, comComissao, semComissao }: {
   )
 }
 
+/**
+ * Quadro "Follow-up Agendado" (CRM do Luis): a semana do "Retornar" em botões — Atrasados, Hoje, Esta semana, Próxima
+ * semana, Mais pra frente, Sem data — com quantos tem em cada. Clicar filtra o quadro; clicar de novo volta pra todos.
+ */
+const COR_DA_FAIXA: Record<Faixa, string> = {
+  atrasados: 'border-danger/40 bg-danger/10 text-danger',
+  hoje: 'border-sky-500/40 bg-sky-500/10 text-sky-500',
+  esta_semana: 'border-accent/40 bg-accent/10 text-accent',
+  proxima_semana: 'border-line bg-elevate/[0.05] text-foreground/70',
+  depois: 'border-line bg-elevate/[0.05] text-foreground/70',
+  sem_data: 'border-warning/40 bg-warning/10 text-warning',
+}
+function SemanaDoFollowUp({ faixa, onChange, contagem }: {
+  faixa: Faixa | null; onChange: (f: Faixa | null) => void; contagem: Record<Faixa, number>
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Retomar quando">
+      {FAIXAS.filter((f) => contagem[f] > 0 || f === 'hoje' || f === 'esta_semana').map((f) => (
+        <button
+          key={f}
+          type="button"
+          onClick={() => onChange(faixa === f ? null : f)}
+          aria-pressed={faixa === f}
+          className={cn(
+            'h-6 rounded-full border px-2 text-[11px] font-medium transition-opacity',
+            COR_DA_FAIXA[f],
+            faixa && faixa !== f ? 'opacity-45 hover:opacity-80' : '',
+            faixa === f ? 'ring-1 ring-current' : '',
+          )}
+        >
+          {ROTULO_DA_FAIXA[f]} <span className="font-bold">{contagem[f]}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function BoardGroup({
   board, allBoards, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, focusRowId, onFocused, onCreateRow, onOpenLead, registerScrollEl,
   onTableScroll,
@@ -1227,6 +1266,8 @@ function BoardGroup({
   // um card troca pra ordem manual (position) só até recarregar a tela.
   const [sortBy, setSortBy] = React.useState<{ key: ChaveDeOrdem; desc: boolean }>(
     () => mesmoStatus(board.name, 'Reunião não comparecida') ? { key: 'agendamento', desc: false }
+      // Follow-up Agendado: pela data de retomar, quem vence primeiro em cima.
+      : ehQuadroDeFollowUpAgendado(board.name) ? { key: 'retornar', desc: false }
       : ehColunaDeDisparo(board.name) ? { key: 'entrouColuna', desc: false }
       : { key: 'createdAt', desc: false },
   )
@@ -1268,19 +1309,28 @@ function BoardGroup({
     () => (quadroDeEntregas && mesDasEntregas ? allRows.filter((r) => mesQueEntrou(r) === mesDasEntregas) : allRows),
     [allRows, quadroDeEntregas, mesDasEntregas],
   )
+  // CRM do Luis: o quadro "Follow-up Agendado" filtra pela semana do Retornar (null = todos).
+  const quadroAgendado = ehQuadroDeFollowUpAgendado(board.name)
+  const [faixaDoAgendado, setFaixaDoAgendado] = React.useState<Faixa | null>(null)
+  const hojeDoAgendado = React.useMemo(() => todayKey(), [])
+  const contagemDoAgendado = React.useMemo(
+    () => (quadroAgendado ? contarPorFaixa(rowsDoMes, hojeDoAgendado) : null),
+    [quadroAgendado, rowsDoMes, hojeDoAgendado],
+  )
   const entregasComComissao = React.useMemo(
     () => (quadroDeEntregas ? rowsDoMes.filter(entregaComComissao).length : 0),
     [rowsDoMes, quadroDeEntregas],
   )
   const rows = React.useMemo(() => {
     const filtered = rowsDoMes.filter((r) =>
-      matchesSearch(r, search) && (!sdrFilter || r.sdr === sdrFilter) && passaNaMarca(r, marcaFilter) && passaNaPrioridade(r.prioridade, prioridadeFilter) && matchesLeadFilters(r, filterRules),
+      (!quadroAgendado || !faixaDoAgendado || faixaDoRetorno(r.retornar, hojeDoAgendado, r.retornado) === faixaDoAgendado)
+      && matchesSearch(r, search) && (!sdrFilter || r.sdr === sdrFilter) && passaNaMarca(r, marcaFilter) && passaNaPrioridade(r.prioridade, prioridadeFilter) && matchesLeadFilters(r, filterRules),
     )
     return [...filtered].sort((a, b) => {
       const cmp = compareRowsByColumn(a, b, sortBy.key)
       return sortBy.desc ? -cmp : cmp
     })
-  }, [rowsDoMes, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy])
+  }, [rowsDoMes, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy, quadroAgendado, faixaDoAgendado, hojeDoAgendado])
   const allSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r.id))
 
   // CARREGA POR PARTES. Uma coluna com 2.100 cards punha ~136 mil elementos na tela: abrir levava 5s e
@@ -1289,7 +1339,7 @@ function BoardGroup({
   // "sabe": filtro, ordenação, seleção, totais e exportação continuam usando `rows` inteiro — a fatia
   // é só o que vai pro DOM.
   const [quantasMostrar, setQuantasMostrar] = React.useState(LOTE_DE_LINHAS)
-  React.useEffect(() => { setQuantasMostrar(LOTE_DE_LINHAS) }, [board.id, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy, mesDasEntregas])
+  React.useEffect(() => { setQuantasMostrar(LOTE_DE_LINHAS) }, [board.id, search, sdrFilter, marcaFilter, prioridadeFilter, filterRules, sortBy, mesDasEntregas, faixaDoAgendado])
   const rowsNaTela = React.useMemo(
     () => (rows.length > quantasMostrar ? rows.slice(0, quantasMostrar) : rows),
     [rows, quantasMostrar],
@@ -1413,6 +1463,9 @@ function BoardGroup({
               comComissao={entregasComComissao}
               semComissao={rowsDoMes.length - entregasComComissao}
             />
+          )}
+          {contagemDoAgendado && (
+            <SemanaDoFollowUp faixa={faixaDoAgendado} onChange={setFaixaDoAgendado} contagem={contagemDoAgendado} />
           )}
           <input
             type="color"

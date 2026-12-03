@@ -269,6 +269,8 @@ async function faltaDadoDoStatus(
   const exige = novo.includes('reuniaoagendada') ? { rotulo: 'Reunião agendada', campos: ['agendamento', 'agendado_por', 'origem'] }
     : novo.includes('propostaenviada') ? { rotulo: 'Proposta enviada', campos: ['retornar', 'valor_mrr', 'valor_implementacao'] }
     : novo.startsWith('vendido') ? { rotulo: 'Vendido', campos: ['valor_mrr', 'valor_implementacao', 'fidelidade', 'origem'] }
+    // O lead pediu "me retorna tal data": sem a data no Retornar não entra (mesma regra do front, exigenciasDoStatus).
+    : novo.startsWith('followupagendado') ? { rotulo: 'Follow-up Agendado', campos: ['retornar'] }
     : null;
   if (!exige) return pedeOrigem ? SO_ORIGEM : null;
   const aba = await queryOne<{ id: string; name: string }>(

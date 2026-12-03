@@ -3,6 +3,7 @@ import { api, onSseEvent } from '@/services/api'
 import type { LeadBoard, LeadBoardPage, LeadRow } from '@/types/leadBoard'
 import { leadPagesService } from '@/services/leadPages'
 import { saoAbasJuntas } from '@/lib/abasJuntas'
+import { ehQuadroDeFollowUpAgendado } from '@/lib/followUpAgendado'
 import { abaComRegraDeStatus, campoOk, ehSdrDaIa, exigenciasDoStatus, leadCobraMotivo, mesmoStatus, motivoValido, ofereceAgendadoPelaIa, statusExigeMotivo, type CampoDoPopup } from '@/lib/regraDoStatus'
 
 function uuid(): string {
@@ -509,10 +510,14 @@ export const leadBoardsService = {
     notify()
   },
 
-  updateRow(id: string, patch: Partial<LeadRow>): void {
+  updateRow(id: string, patchOriginal: Partial<LeadRow>): void {
     const idx = rows.findIndex((r) => r.id === id)
     if (idx === -1) return
     const prev = rows[idx]
+    // Entrando no "Follow-up Agendado": a data nova ainda não foi retornada (desmarca o "retornado" de um retorno antigo).
+    const destino = patchOriginal.boardId && patchOriginal.boardId !== prev.boardId ? boards.find((b) => b.id === patchOriginal.boardId) : undefined
+    const patch: Partial<LeadRow> = destino && ehQuadroDeFollowUpAgendado(destino.name) && prev.retornado && !('retornado' in patchOriginal)
+      ? { ...patchOriginal, retornado: false } : patchOriginal
     // Entrando em "Reunião agendada"/"Proposta enviada" (CRM do Arthur/Luis): antes pede a data e o horário no
     // popup. Sem confirmar, o lead fica onde estava. Se o próprio patch já traz o dado, segue direto.
     const exig = exigenciaDaMudanca(prev, patch)

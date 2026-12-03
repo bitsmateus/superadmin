@@ -2608,6 +2608,53 @@ END; $$`);
     texto TEXT
   )`);
 
+  // Quadro "Follow-up Agendado" no CRM do Luis (aba unificada crm-arthur), logo acima de "Reunião agendada": o lead que
+  // pediu "me retorna tal data" fica aqui com a data no Retornar (ver src/lib/followUpAgendado.ts). Uma vez só: se
+  // depois renomearem ou apagarem o quadro, o boot não recria. Sem a aba ou sem "Reunião agendada", não faz nada.
+  await pool.query(`CREATE TABLE IF NOT EXISTS menu_access_migracoes (nome TEXT PRIMARY KEY, feita_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  if (!(await pool.query(`SELECT 1 FROM menu_access_migracoes WHERE nome = 'quadro_followup_agendado'`)).rowCount) {
+    const norm = (col: string) => `regexp_replace(translate(lower(${col}), 'áàâãéêíóôõúç', 'aaaaeeiooouc'), '[^a-z0-9]', '', 'g')`;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [reuniao] } = await client.query<{ position: number }>(
+        `SELECT lb.position FROM lead_boards lb JOIN lead_pages lp ON lp.id = lb.page
+         WHERE lb.page = 'crm-arthur' AND lp.archived_at IS NULL AND ${norm('lb.name')} = 'reuniaoagendada'
+         ORDER BY lb.position LIMIT 1`);
+      if (reuniao) {
+        const { rowCount: jaTem } = await client.query(
+          `SELECT 1 FROM lead_boards WHERE page = 'crm-arthur' AND ${norm('name')} LIKE 'followupagendado%'`);
+        if (!jaTem) {
+          await client.query(`UPDATE lead_boards SET position = position + 1 WHERE page = 'crm-arthur' AND position >= $1`, [reuniao.position]);
+          await client.query(`INSERT INTO lead_boards (name, color, page, position) VALUES ('Follow-up Agendado', '#0EA5E9', 'crm-arthur', $1)`, [reuniao.position]);
+        }
+        // A etiqueta de Status de mesmo nome (Grupo e Status são a mesma informação, ver statusDoQuadro): sem ela o card
+        // entra no quadro com o Status antigo. Fica antes de "Reunião agendada" na lista de status da aba.
+        const { rowCount: jaTemEtiqueta } = await client.query(
+          `SELECT 1 FROM lead_labels WHERE field = 'status' AND page_id = 'crm-arthur' AND ${norm('name')} LIKE 'followupagendado%'`);
+        if (!jaTemEtiqueta) {
+          const { rows: [etiquetaReuniao] } = await client.query<{ position: number }>(
+            `SELECT position FROM lead_labels WHERE field = 'status' AND page_id = 'crm-arthur' AND ${norm('name')} = 'reuniaoagendada'
+             ORDER BY position LIMIT 1`);
+          const pos = etiquetaReuniao?.position
+            ?? (await client.query<{ p: number }>(`SELECT COALESCE(MAX(position) + 1, 0) AS p FROM lead_labels WHERE field = 'status' AND page_id = 'crm-arthur'`)).rows[0].p;
+          if (etiquetaReuniao) {
+            await client.query(`UPDATE lead_labels SET position = position + 1 WHERE field = 'status' AND page_id = 'crm-arthur' AND position >= $1`, [pos]);
+          }
+          await client.query(
+            `INSERT INTO lead_labels (field, name, color, position, page_id) VALUES ('status', 'Follow-up Agendado', '#0EA5E9', $1, 'crm-arthur')`, [pos]);
+        }
+        await client.query(`INSERT INTO menu_access_migracoes (nome) VALUES ('quadro_followup_agendado') ON CONFLICT DO NOTHING`);
+      }
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      console.warn('[db] quadro Follow-up Agendado não criado:', (e as Error).message);
+    } finally {
+      client.release();
+    }
+  }
+
   console.log('[db] migrations applied');
 }
 

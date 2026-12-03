@@ -34,6 +34,7 @@ export const PAGINAS_FIXAS: PaginaDoSistema[] = [
   p('/pipeline', 'Pipeline', 'Suporte', 'pipeline', 'Clientes por etapa da implantação'),
   p('/clients', 'Clientes', 'Suporte', 'clientes', 'Cadastro e ficha dos clientes'),
   p('/followups', 'Follow-ups', 'Suporte', 'followups', 'Follow-ups depois da entrega'),
+  p('/entregas-suporte', 'Entregas e comissão', 'Suporte', 'gestao', 'Entregas do mês e comissão por suporte'),
   p('/agenda', 'Agenda', 'Suporte', 'agenda', 'Reuniões e compromissos'),
   p('/atendimento', 'Monitor de Atendimento', 'Suporte', 'atendimento', 'Tickets do atendimento e alertas'),
   p('/canais', 'Canais', 'Suporte', 'canais', 'Conexões de WhatsApp dos clientes'),

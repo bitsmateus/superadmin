@@ -25,6 +25,7 @@ const labels: Record<string, string> = {
   kb: 'Conhecimento',
   nps: 'NPS',
   followups: 'Follow-ups',
+  'entregas-suporte': 'Entregas e comissão',
 }
 
 export interface TopBarProps {

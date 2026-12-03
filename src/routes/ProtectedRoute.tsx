@@ -6,6 +6,7 @@ import { useLeadPages, useLeadPagesBooted } from '@/hooks/useLeadPages'
 import { useSupportPages, useSupportPagesBooted } from '@/hooks/useSupportPages'
 import { MENU_ACCESS_ITEMS, acessoAAgenda } from '@/constants/menuAccess'
 import { canSeeFinancials } from '@/services/supabase'
+import { ehDoSuporte } from '@/lib/doSuporte'
 import type { LeadBoard, LeadPage } from '@/types/leadBoard'
 import type { SupportPage } from '@/services/supportPages'
 
@@ -14,6 +15,7 @@ const ABAS_QUE_SO_REDIRECIONAM = new Set(['novos-leads', 'crm-nx-luis', 'crm-nx-
 
 export type Contexto = {
   allowed: Set<string>
+  nome: string | null | undefined
   pages: LeadPage[]
   pagesBooted: boolean
   boards: LeadBoard[]
@@ -64,6 +66,9 @@ export function liberadoParaRestrito(path: string, c: Contexto): boolean | 'carr
     const origem = c.supportPages.find((p) => p.id === visao[1])?.sourceKey
     return !!origem && (origem === 'agenda' ? acessoAAgenda(c.allowed) : c.allowed.has(origem))
   }
+
+  // Entregas e comissão: quem é do suporte (tem CRM próprio no Pipeline) vê a própria.
+  if (casa(path, '/entregas-suporte')) return c.pagesBooted ? ehDoSuporte(c.nome, c.pages) : 'carregando'
 
   // Todo o resto (Equipe, Auditoria, Conhecimento, Tráfego, Comando, Financeiro, Performance, NPS, relatórios…)
   // não tem marca: é de admin/gestão, e quem é restrito não abre.
@@ -123,6 +128,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (session.role !== 'admin') {
     const ctx: Contexto = {
       allowed: new Set(session.menuAccess ?? []),
+      nome: session.name,
       pages, pagesBooted, boards, boardsBooted, supportPages, supportBooted,
     }
     const liberado = liberadoParaRestrito(location.pathname, ctx)

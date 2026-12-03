@@ -38,6 +38,7 @@ import { commissionRoutes } from './routes/commissions.js';
 import { pontosRoutes } from './pontos/rotas.js';
 import { migrarPontos } from './pontos/migracao.js';
 import { comissaoSuporteRoutes } from './routes/comissaoSuporte.js';
+import { entregasSuporteRoutes } from './routes/entregasSuporte.js';
 import { tubaraoDiagnosticoRoutes } from './routes/tubaraoDiagnostico.js';
 import { consolidacaoCrmRoutes } from './routes/consolidacaoCrm.js';
 import { startComissaoSuporteSync } from './lib/comissaoSuporte.js';
@@ -199,6 +200,7 @@ async function main() {
   await app.register(commissionRoutes);
   await app.register(pontosRoutes);
   await app.register(comissaoSuporteRoutes);
+  await app.register(entregasSuporteRoutes);
   await app.register(tubaraoDiagnosticoRoutes);
   await app.register(consolidacaoCrmRoutes);
   await app.register(cnpjRoutes);

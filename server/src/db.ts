@@ -1517,6 +1517,10 @@ END; $$`);
   await pool.query(`ALTER TABLE commission_entries ADD COLUMN IF NOT EXISTS lead_row_id UUID`);
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS commission_entries_lead_row_uidx
     ON commission_entries(lead_row_id) WHERE lead_row_id IS NOT NULL`);
+  // Comissão das entregas do Pipeline (lib/comissaoPipeline.ts): o cliente que foi pra Entregas Recentes. Um por cliente.
+  await pool.query(`ALTER TABLE commission_entries ADD COLUMN IF NOT EXISTS client_id UUID`);
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS commission_entries_client_uidx
+    ON commission_entries(client_id) WHERE client_id IS NOT NULL`);
   await pool.query(`DO $$ BEGIN
     IF NOT EXISTS (
       SELECT 1 FROM pg_constraint WHERE conname = 'commission_entries_source_type_source_id_type_id_key'

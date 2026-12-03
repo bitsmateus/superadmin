@@ -79,6 +79,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { LeadPage, LeadPageSection } from '@/types/leadBoard'
 import { ServerSwitcher } from './ServerSwitcher'
+import { ehDoSuporte } from '@/lib/doSuporte'
 import { SinoDeNotificacoes } from '@/components/notificacoes/SinoDeNotificacoes'
 
 // "Tarefas" (/tarefas) saiu daqui de propósito — agora só se chega lá pela aba dentro de
@@ -90,6 +91,7 @@ const suporteItems = [
   { to: '/pipeline', label: 'Pipeline', icon: Columns3 },
   { to: '/clients', label: 'Clientes', icon: Users },
   { to: '/followups', label: 'Follow-ups', icon: Bell },
+  { to: '/entregas-suporte', label: 'Entregas e comissão', icon: Wallet },
   { to: '/agenda', label: 'Agenda', icon: CalendarDays },
   { to: '/atendimento', label: 'Atendimento', icon: Headset },
   { to: '/canais', label: 'Canais', icon: Radio },
@@ -97,7 +99,7 @@ const suporteItems = [
   { to: '/comunicados', label: 'Comunicados', icon: Newspaper },
 ]
 
-const SUPORTE_ROUTES = ['/dashboard-suporte', '/tarefas', '/pipeline', '/clients', '/followups', '/agenda', '/atendimento', '/canais', '/tenants', '/comunicados', '/nps', '/risco-churn', '/relatorios']
+const SUPORTE_ROUTES = ['/dashboard-suporte', '/tarefas', '/pipeline', '/clients', '/followups', '/entregas-suporte', '/agenda', '/atendimento', '/canais', '/tenants', '/comunicados', '/nps', '/risco-churn', '/relatorios']
 
 /** Intercala cópias ("Duplicar") logo depois do item original de cada rota. A cópia herda só o
  * ícone; o nome, o id e a ROTA são próprios dela: `/visao/<id>`, que abre a mesma tela do original
@@ -386,13 +388,15 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
   const [newDemandaPageOpen, setNewDemandaPageOpen] = React.useState(false)
   const [demandaArchiveOpen, setDemandaArchiveOpen] = React.useState(false)
 
+  const leadPages = useLeadPages()
   const suporte = withDuplicates(
     [
       ...suporteItems,
-    ].filter((item) => canSee(item.to) && isSupportPageVisible(item.to)),
+    ].filter((item) => canSee(item.to) && isSupportPageVisible(item.to)
+      // Entregas e comissão: só do Financeiro e de quem é do suporte (o servidor trava do mesmo jeito).
+      && (item.to !== '/entregas-suporte' || seeFinancials || ehDoSuporte(profile?.name, leadPages))),
     duplicatesByKey,
   )
-  const leadPages = useLeadPages()
   const leadBoards = useLeadBoards()
   // Vendas e Contrato saíram do grupo "Comercial" e viraram subpáginas de "Financeiro" — a aba
   // continua sendo uma lead_page comum por trás, só não aparece mais duas vezes no menu.

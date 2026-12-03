@@ -165,6 +165,9 @@ const AgendaPage = React.lazy(() =>
 const RelatoriosPage = React.lazy(() =>
   import('./pages/RelatoriosPage').then((m) => ({ default: m.RelatoriosPage })),
 )
+const EntregasSuportePage = React.lazy(() =>
+  import('./pages/EntregasSuportePage').then((m) => ({ default: m.EntregasSuportePage })),
+)
 const SupportWorkspacePage = React.lazy(() =>
   import('./pages/SupportWorkspacePage').then((m) => ({ default: m.SupportWorkspacePage })),
 )
@@ -372,6 +375,7 @@ export default function App() {
           <Route path="/kb" element={<KnowledgeBasePage />} />
           <Route path="/nps" element={<NpsPage />} />
           <Route path="/followups" element={<FollowUpsPage />} />
+          <Route path="/entregas-suporte" element={<EntregasSuportePage />} />
           <Route path="/comando" element={<CommandCenterPage />} />
           <Route path="/equipe" element={<TeamPerformancePage />} />
           <Route path="/risco-churn" element={<ChurnRiskPage />} />

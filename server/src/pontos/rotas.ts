@@ -689,11 +689,12 @@ export async function pontosRoutes(app: FastifyInstance) {
     if (!c) return reply.status(404).send({ message: 'Colaborador não encontrado.' });
     const dados = await dadosParaCalculo([c.id], de, ate);
     const { dias, resumo } = calcularDoColaborador(c, de, ate, dados);
-    const rel = { colaborador: c.nome, inicio: de, fim: ate, dias, resumo, bancoAcumuladoMinutos: await bancoAcumulado(c, ate), valorHoraCentavos: valorHora(cfgDe(c)) };
+    const rel = { colaborador: c.nome, inicio: de, fim: ate, dias, resumo, bancoAcumuladoMinutos: await bancoAcumulado(c, ate), valorHoraCentavos: valorHora(cfgDe(c)), cfg: cfgDe(c) };
     const base = `ponto-${c.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}-${de}-a-${ate}`;
     await auditar('relatorio_exportado', { colaboradorId, de, ate, formato: req.body.formato === 'pdf' ? 'pdf' : 'csv' }, req.user as Usuario);
     if (req.body.formato === 'pdf') {
-      const pdf = await renderFullHtmlToPdf(relatorioHtml(rel));
+      // A4 deitado: o espelho tem 12 colunas (com Banco, Saída antecipada e Observações).
+      const pdf = await renderFullHtmlToPdf(relatorioHtml(rel), { width: '297mm', height: '210mm' });
       reply.header('Content-Type', 'application/pdf');
       reply.header('Content-Disposition', `attachment; filename="${base}.pdf"`);
       return reply.send(pdf);

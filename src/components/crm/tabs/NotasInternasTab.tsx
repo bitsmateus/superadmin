@@ -9,6 +9,7 @@ import { db } from '@/services/db'
 import { asText, cn } from '@/lib/utils'
 import { timeAgo } from '@/lib/time'
 import { marcosDoCliente } from '@/lib/linhaDoTempoDoCliente'
+import { entraEmNotasInternas } from '@/lib/notasInternas'
 import type { Client, NoteAttachment } from '@/types/client'
 
 const MAX_ANEXO_BYTES = 10 * 1024 * 1024
@@ -38,7 +39,8 @@ function salvarComo(href: string, nome: string) {
 
 /**
  * Notas internas do cliente: o espaço do time de suporte pra registrar pontos de atendimento, pendências, combinados e o que
- * mais precisar lembrar. Só o time vê. Aqui só aparece o que foi escrito nesta aba (e o briefing que o cliente preencheu), junto
+ * mais precisar lembrar. Só o time vê. Aqui aparece o que foi escrito nesta aba, as anotações antigas da Visão geral escritas à
+ * mão pelo time (lib/notasInternas.ts) e o briefing que o cliente preencheu, junto
  * com a linha do tempo do cliente: briefing gerado/enviado/preenchido, mudanças de etapa, reunião, entrega.
  */
 function NotasEmLinha({ client }: { client: Client }) {
@@ -55,7 +57,8 @@ function NotasEmLinha({ client }: { client: Client }) {
 
   // Notas do time e marcos do cliente numa lista só, do mais novo pro mais antigo.
   const linha = React.useMemo(() => {
-    const notas = (client.notes ?? []).filter((n) => n.origem === 'notas_internas').map((n) => ({ tipo: 'nota' as const, em: n.createdAt, n }))
+    // As da aba e as antigas da Visão geral escritas à mão pelo time (ver lib/notasInternas.ts).
+    const notas = (client.notes ?? []).filter(entraEmNotasInternas).map((n) => ({ tipo: 'nota' as const, em: n.createdAt, n }))
     const marcos = marcosDoCliente(client.logs).map((l) => ({ tipo: 'marco' as const, em: l.createdAt, l }))
     return [...notas, ...marcos].sort((a, b) => b.em.localeCompare(a.em))
   }, [client.notes, client.logs])

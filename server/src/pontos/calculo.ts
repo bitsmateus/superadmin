@@ -53,6 +53,9 @@ export interface ConfigColaborador {
   pctExtraUtil: number;
   pctExtraDomingoFeriado: number;
   destinoExtra: DestinoExtra;
+  /** Saldo negativo do dia (atraso/saída antecipada além da tolerância, manhã/tarde sem batida): 'dinheiro' = desconto em
+   *  R$ na folha (padrão desde 03/12); 'banco' = fica no banco de horas pra compensar. */
+  saldoNegativoDestino?: 'banco' | 'dinheiro';
   /** Início do controle de ponto (AAAA-MM-DD). Antes dele nada conta. */
   inicioControle?: string | null;
 }
@@ -337,6 +340,8 @@ function calcularDiaBase(e: EntradaDoDia): DiaCalculado {
   const { cfg } = e;
   const ajustes = e.ajustes ?? [];
   const tem = (t: TipoAjuste) => ajustes.some((a) => a.tipo === t);
+  // Saldo negativo vira desconto em R$: pelo cadastro (padrão) ou pelo ajuste "converter em desconto" do dia.
+  const negativoEmReais = tem('descontar_saldo') || cfg.saldoNegativoDestino === 'dinheiro';
   const correcao = [...ajustes].reverse().find((a) => a.tipo === 'corrigir_batidas' && Array.isArray(a.batidas));
   // Atestado SEM horas = o dia inteiro (falta abonada); COM horas é parcial e entra por cima do saldo (ver calcularDia).
   const atestadoDia = ajustes.some((a) => a.tipo === 'atestado' && !(Number(a.minutos) > 0));
@@ -459,8 +464,8 @@ function calcularDiaBase(e: EntradaDoDia): DiaCalculado {
         if (nM === 0) return fechar('abonado', { previstoMinutos: manhaPrev });
         return fechar('manha_sem_batida', {
           previstoMinutos: manhaPrev, trabalhadoMinutos: 0, saldoBrutoMinutos: nM, saldoMinutos: nM,
-          bancoMinutos: tem('descontar_saldo') ? 0 : nM,
-          descontoCentavos: tem('descontar_saldo') ? Math.round((manhaPrev * vh) / 60) : 0,
+          bancoMinutos: negativoEmReais ? 0 : nM,
+          descontoCentavos: negativoEmReais ? Math.round((manhaPrev * vh) / 60) : 0,
         });
       }
       avisos.push('Dia em andamento: falta a batida de saída. Fecha quando a próxima importação trouxer.');
@@ -549,7 +554,7 @@ function calcularDiaBase(e: EntradaDoDia): DiaCalculado {
   if (liquido > 0) {
     extra = liquido;
     if (extraDestino === 'pagamento') { banco = 0; valorExtra = valorDaExtra(extra); }
-  } else if (liquido < 0 && tem('descontar_saldo')) {
+  } else if (liquido < 0 && negativoEmReais) {
     // Saldo negativo convertido em desconto no fechamento: sai do banco, vira R$.
     banco = 0;
     desconto = Math.round((-liquido * vh) / 60);

@@ -11,7 +11,7 @@ type Rascunho = {
   nome: string; apelidos: string; ativo: boolean; diasSemana: number[]; horasDia: string; horasSabado: string; horasDomingo: string
   entradaPrevista: string; saidaPrevista: string; intervaloMinutos: string; intervaloInicio: string; toleranciaMinutos: string
   salario: string; divisorMensal: string; valorHora: string; pctExtraUtil: string; pctExtraDomingoFeriado: string
-  destinoExtra: 'banco' | 'pagamento'; bancoSaldoInicial: string; bancoInicio: string; inicioControle: string
+  destinoExtra: 'banco' | 'pagamento'; saldoNegativoDestino: 'banco' | 'dinheiro'; bancoSaldoInicial: string; bancoInicio: string; inicioControle: string
 }
 
 const paraHorasTexto = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`
@@ -34,7 +34,7 @@ function paraRascunho(c?: Colaborador): Rascunho {
     entradaPrevista: c?.entradaPrevista ?? '08:00', saidaPrevista: c?.saidaPrevista ?? '18:00', intervaloMinutos: String(c?.intervaloMinutos ?? 90), intervaloInicio: c ? (c.intervaloInicio ?? '') : '12:00',
     toleranciaMinutos: String(c?.toleranciaMinutos ?? 10), salario: reais(c?.salarioBaseCentavos ?? 0), divisorMensal: String(c?.divisorMensal ?? 220),
     valorHora: reais(c?.valorHoraCentavos ?? null), pctExtraUtil: String(c?.pctExtraUtil ?? 50), pctExtraDomingoFeriado: String(c?.pctExtraDomingoFeriado ?? 100),
-    destinoExtra: c?.destinoExtra ?? 'banco', bancoSaldoInicial: paraHorasTexto(Math.abs(c?.bancoSaldoInicialMinutos ?? 0)).replace(/^/, (c?.bancoSaldoInicialMinutos ?? 0) < 0 ? '-' : ''),
+    destinoExtra: c?.destinoExtra ?? 'banco', saldoNegativoDestino: c?.saldoNegativoDestino ?? 'dinheiro', bancoSaldoInicial: paraHorasTexto(Math.abs(c?.bancoSaldoInicialMinutos ?? 0)).replace(/^/, (c?.bancoSaldoInicialMinutos ?? 0) < 0 ? '-' : ''),
     bancoInicio: c?.bancoInicio ?? '', inicioControle: c?.inicioControle ?? '',
   }
 }
@@ -78,7 +78,7 @@ export function ColaboradoresPontoModal({ open, onClose, colaboradores, onSalvo 
       intervaloMinutos: Number(r.intervaloMinutos) || 0, intervaloInicio: r.intervaloInicio || null, toleranciaMinutos: Number(r.toleranciaMinutos) || 0,
       salarioBaseCentavos: salario ?? 0, divisorMensal: Number(r.divisorMensal) || 220, valorHoraCentavos: centavos(r.valorHora),
       pctExtraUtil: Number(r.pctExtraUtil.replace(',', '.')) || 0, pctExtraDomingoFeriado: Number(r.pctExtraDomingoFeriado.replace(',', '.')) || 0,
-      destinoExtra: r.destinoExtra, bancoSaldoInicialMinutos: r.bancoSaldoInicial.trim().startsWith('-') ? -saldo : saldo,
+      destinoExtra: r.destinoExtra, saldoNegativoDestino: r.saldoNegativoDestino, bancoSaldoInicialMinutos: r.bancoSaldoInicial.trim().startsWith('-') ? -saldo : saldo,
       bancoInicio: r.bancoInicio || null, inicioControle: r.inicioControle || null,
     }
     setSalvando(true)
@@ -166,6 +166,14 @@ export function ColaboradoresPontoModal({ open, onClose, colaboradores, onSalvo 
                 <option value="banco">Banco de horas</option>
                 <option value="pagamento">Pagamento em folha</option>
               </select>
+            </label>
+            <label className="text-xs font-medium text-foreground/70">
+              Atraso e saída antecipada
+              <select value={r.saldoNegativoDestino} onChange={(e) => set('saldoNegativoDestino', e.target.value as 'banco' | 'dinheiro')} className="mt-1.5 block w-full rounded-lg border border-line bg-card px-2.5 py-2 text-sm">
+                <option value="dinheiro">Desconto em R$ na folha</option>
+                <option value="banco">Banco de horas (compensar)</option>
+              </select>
+              <span className="mt-1 block text-[11px] font-normal text-foreground/45">Só o que passar da tolerância. Manhã/tarde sem batida seguem a mesma regra.</span>
             </label>
             <Input label="Saldo inicial do banco (h:mm)" value={r.bancoSaldoInicial} onChange={(e) => set('bancoSaldoInicial', e.target.value)} />
             <Input label="Banco de horas conta a partir de" type="date" value={r.bancoInicio} onChange={(e) => set('bancoInicio', e.target.value)} />

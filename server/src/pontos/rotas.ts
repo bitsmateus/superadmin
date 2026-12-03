@@ -53,12 +53,13 @@ interface ColabRow {
   valor_hora_centavos: string | null; pct_extra_util: string; pct_extra_domingo_feriado: string;
   destino_extra: 'banco' | 'pagamento'; banco_saldo_inicial_minutos: number; banco_inicio: string | null;
   inicio_controle: string | null;
+  saldo_negativo_destino: 'banco' | 'dinheiro';
 }
 
 const SELECT_COLAB = `SELECT id, nome, apelidos, ativo, dias_semana, minutos_dia, minutos_sabado, minutos_domingo,
   entrada_prevista, saida_prevista, intervalo_minutos, intervalo_inicio, tolerancia_minutos, salario_base_centavos, divisor_mensal,
   valor_hora_centavos, pct_extra_util, pct_extra_domingo_feriado, destino_extra, banco_saldo_inicial_minutos,
-  to_char(banco_inicio, 'YYYY-MM-DD') AS banco_inicio, to_char(inicio_controle, 'YYYY-MM-DD') AS inicio_controle FROM ponto_colaboradores`;
+  to_char(banco_inicio, 'YYYY-MM-DD') AS banco_inicio, to_char(inicio_controle, 'YYYY-MM-DD') AS inicio_controle, saldo_negativo_destino FROM ponto_colaboradores`;
 
 function cfgDe(r: ColabRow): ConfigColaborador {
   return {
@@ -69,6 +70,7 @@ function cfgDe(r: ColabRow): ConfigColaborador {
     valorHoraCentavos: r.valor_hora_centavos == null ? null : Number(r.valor_hora_centavos),
     pctExtraUtil: Number(r.pct_extra_util), pctExtraDomingoFeriado: Number(r.pct_extra_domingo_feriado), destinoExtra: r.destino_extra,
     inicioControle: r.inicio_controle,
+    saldoNegativoDestino: r.saldo_negativo_destino ?? 'dinheiro',
   };
 }
 
@@ -116,6 +118,10 @@ function camposDoColaborador(b: Record<string, unknown>): { campos: Record<strin
   }
   for (const [k, col] of [['pctExtraUtil', 'pct_extra_util'], ['pctExtraDomingoFeriado', 'pct_extra_domingo_feriado']] as const) {
     if (k in b) { const n = Number(b[k]); if (!Number.isFinite(n) || n < 0 || n > 500) return { campos: c, erro: `Percentual inválido em ${k}.` }; c[col] = n; }
+  }
+  if ('saldoNegativoDestino' in b) {
+    if (b.saldoNegativoDestino !== 'banco' && b.saldoNegativoDestino !== 'dinheiro') return { campos: c, erro: 'Destino do atraso inválido.' };
+    c.saldo_negativo_destino = b.saldoNegativoDestino;
   }
   if ('destinoExtra' in b) { if (b.destinoExtra !== 'banco' && b.destinoExtra !== 'pagamento') return { campos: c, erro: 'Destino da hora extra inválido.' }; c.destino_extra = b.destinoExtra; }
   if ('bancoInicio' in b) {

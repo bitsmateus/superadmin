@@ -498,3 +498,28 @@ test('relatório: o atraso do dia aparece pela parte que de fato atrasou (chegad
   const e = calcularDia({ data: '2026-11-24', batidas: ['08:00', '11:40', '13:50', '17:05'], cfg: CFG, coberto: true, ultimoDiaLido: '2026-11-30', hoje: '2026-12-03' });
   assert.equal(deOndeVeioOSaldo(e, CFG), 'saiu pro almoço 0h20 antes (11:40), voltou do almoço 0h20 depois (13:50), saiu 0h55 antes (17:05)');
 });
+
+test('atraso e saída antecipada viram desconto em R$ quando o cadastro diz "dinheiro" (respeitando a tolerância)', () => {
+  const cfg = { ...CFG, saldoNegativoDestino: 'dinheiro' as const };
+  const d = (b: string[]) => calcularDia({ data: '2026-11-12', batidas: b, cfg, coberto: true, ultimoDiaLido: SEG, hoje: '2026-11-20' });
+  // Dentro da tolerância (10 min): nada.
+  const dentro = d(['08:10', '12:00', '13:30', '18:00']);
+  assert.equal(dentro.descontoCentavos, 0);
+  assert.equal(dentro.bancoMinutos, 0);
+  // Chegou 08:35: 35 min viram R$ (R$ 10,00/h -> R$ 5,83) e o banco não mexe.
+  const atraso = d(['08:35', '12:00', '13:30', '18:00']);
+  assert.equal(atraso.saldoMinutos, -35);
+  assert.equal(atraso.bancoMinutos, 0);
+  assert.equal(atraso.descontoCentavos, 583);
+  assert.equal(atraso.dsrCentavos, 0);
+  // Saiu 17:05: 55 min.
+  const saida = d(['08:00', '12:00', '13:30', '17:05']);
+  assert.equal(saida.descontoCentavos, Math.round((55 * 1000) / 60));
+  assert.equal(saida.bancoMinutos, 0);
+  // Hora extra continua indo pro destino da extra (banco, no CFG de teste).
+  assert.equal(d(['08:00', '12:00', '13:30', '18:30']).bancoMinutos, 30);
+  // Cadastro "banco": como antes, vai pro banco.
+  const noBanco = calcularDia({ data: '2026-11-12', batidas: ['08:35', '12:00', '13:30', '18:00'], cfg: { ...CFG, saldoNegativoDestino: 'banco' }, coberto: true, ultimoDiaLido: SEG, hoje: '2026-11-20' });
+  assert.equal(noBanco.bancoMinutos, -35);
+  assert.equal(noBanco.descontoCentavos, 0);
+});

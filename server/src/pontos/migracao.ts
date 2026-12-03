@@ -145,6 +145,10 @@ CREATE INDEX IF NOT EXISTS ponto_turnos_importacao_idx ON ponto_turnos (importac
 ALTER TABLE ponto_colaboradores ADD COLUMN IF NOT EXISTS intervalo_inicio TEXT DEFAULT '12:00';
 -- Início do controle de ponto: antes dessa data nada conta (nem falta, nem previsto, nem saldo).
 ALTER TABLE ponto_colaboradores ADD COLUMN IF NOT EXISTS inicio_controle DATE;
+-- Atraso e saída antecipada (além da tolerância): 'dinheiro' = desconto em R$ na folha, 'banco' = banco de horas.
+-- Pedido de 03/12: desconta em R$ pra todo mundo (quem já existia entra com 'dinheiro').
+ALTER TABLE ponto_colaboradores ADD COLUMN IF NOT EXISTS saldo_negativo_destino TEXT NOT NULL DEFAULT 'dinheiro'
+  CHECK (saldo_negativo_destino IN ('banco', 'dinheiro'));
 -- Tipos de ajuste novos (abonar manhã/tarde, converter saldo negativo em desconto).
 ALTER TABLE ponto_ajustes DROP CONSTRAINT IF EXISTS ponto_ajustes_tipo_check;
 ALTER TABLE ponto_ajustes ADD CONSTRAINT ponto_ajustes_tipo_check CHECK (tipo IN (

@@ -35,6 +35,8 @@ export interface Colaborador {
   pctExtraUtil: number
   pctExtraDomingoFeriado: number
   destinoExtra: DestinoExtra
+  /** Atraso e saída antecipada além da tolerância: desconto em R$ ('dinheiro') ou banco de horas. */
+  saldoNegativoDestino: 'banco' | 'dinheiro'
   bancoSaldoInicialMinutos: number
   bancoInicio: string | null
   /** Início do controle de ponto: antes dessa data nada conta. */

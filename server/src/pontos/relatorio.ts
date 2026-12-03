@@ -89,13 +89,16 @@ export function deOndeVeioOSaldo(d: DiaCalculado, cfg?: ConfigColaborador): stri
 }
 
 /** Por que o dia teve desconto em R$ (texto curto). */
-export function porQueDesconto(d: DiaCalculado): string {
+export function porQueDesconto(d: DiaCalculado, cfg?: ConfigColaborador): string {
   const partes: string[] = [];
   const manual = d.avisos.filter((a) => a.startsWith('Desconto manual') && a.includes('salário'));
   if (d.status === 'falta' && d.faltaMinutos > 0) partes.push(`falta: ${formatarMinutos(d.faltaMinutos)} não trabalhadas`);
   else if (d.status === 'manha_sem_batida' && d.descontoCentavos > 0 && !manual.length) partes.push('manhã sem batida descontada');
   else if (d.status === 'tarde_sem_batida' && d.descontoCentavos > 0 && !manual.length) partes.push('tarde sem batida descontada');
   else if (d.ajustes.includes('descontar_saldo')) partes.push(`saldo negativo do dia (${formatarMinutos(d.saldoMinutos)}) convertido em desconto`);
+  else if (d.status === 'atraso' && d.descontoCentavos > 0 && !manual.length) {
+    partes.push(`${deOndeVeioOSaldo(d, cfg) || 'atraso/saída antecipada'}: ${formatarMinutos(-d.saldoMinutos)} descontadas`);
+  }
   for (const m of manual) partes.push(m.replace(/\.$/, ''));
   if (d.dsrCentavos > 0) partes.push(`DSR ${brl(d.dsrCentavos)} (${d.dsrDias === 2 ? 'sábado e domingo' : 'domingo'}) pela falta na semana`);
   return partes.join('; ');
@@ -149,6 +152,10 @@ export function relatorioHtml(r: DadosDoRelatorio): string {
   const traco = (m: number) => (m ? h(m) : '—');
   const cfg = r.cfg;
   const bancoAnterior = r.bancoAcumuladoMinutos - res.bancoMinutos;
+  // Quem não usa banco de horas (atraso vira desconto em R$ e hora extra é paga) e não tem nada nele: o banco some do
+  // PDF inteiro — cartões, quadro, coluna e regra — pra contabilidade não procurar algo que não existe.
+  const usaBanco = !(cfg && cfg.saldoNegativoDestino !== 'banco' && cfg.destinoExtra === 'pagamento'
+    && res.bancoMinutos === 0 && r.bancoAcumuladoMinutos === 0 && res.extraBancoMinutos === 0);
 
   // Dias antes do início do controle de ponto: viram uma linha só, pra não poluir o espelho.
   const fora = r.dias.filter((d) => d.status === 'fora_controle');
@@ -164,16 +171,17 @@ export function relatorioHtml(r: DadosDoRelatorio): string {
     const desconto = d.descontoCentavos + d.dsrCentavos;
     // Situação + o motivo do desconto que não vem de lançamento manual (falta, saldo convertido, DSR) + os avisos do dia
     // (o desconto manual já está nos avisos: não repete).
-    const motivo = porQueDesconto(d).split('; ').filter((x) => x && !x.startsWith('Desconto manual')).join('; ')
+    const motivo = porQueDesconto(d, cfg).split('; ').filter((x) => x && !x.startsWith('Desconto manual')).join('; ')
     const deOnde = d.status === 'atraso' ? deOndeVeioOSaldo(d, cfg) : ''
-    const obs = [deOnde ? `${status(d)}: ${deOnde}` : status(d), motivo, observacoesDoDia(d)].filter(Boolean).join(' · ');
+    const situacao = deOnde && !motivo.includes(deOnde) ? `${status(d)}: ${deOnde}` : status(d);
+    const obs = [situacao, motivo, observacoesDoDia(d)].filter(Boolean).join(' · ');
     return `
     <tr class="${d.status}">
       <td>${dataBr(d.data)}</td><td>${DIAS[d.diaSemana]}</td><td class="bat">${esc(d.batidas.join(' ')) || '—'}</td>
       <td>${traco(d.previstoMinutos)}</td><td>${traco(d.trabalhadoMinutos)}</td>
       <td>${traco(d.atrasoMinutos)}</td><td>${traco(d.saidaAntecipadaMinutos)}</td>
       <td class="${d.saldoMinutos < 0 ? 'neg' : d.saldoMinutos > 0 ? 'pos' : ''}">${traco(d.saldoMinutos)}</td>
-      <td class="${d.bancoMinutos < 0 ? 'neg' : d.bancoMinutos > 0 ? 'pos' : ''}">${traco(d.bancoMinutos)}</td>
+      ${usaBanco ? `<td class="${d.bancoMinutos < 0 ? 'neg' : d.bancoMinutos > 0 ? 'pos' : ''}">${traco(d.bancoMinutos)}</td>` : ''}
       <td>${d.extraMinutos ? `${h(d.extraMinutos)} ${d.extraDestino === 'banco' ? '(banco)' : `(pag. ${brl(d.valorExtraCentavos)})`}` : '—'}</td>
       <td class="${desconto ? 'neg' : ''}">${desconto ? brl(desconto) : '—'}</td>
       <td class="obs">${esc(obs)}</td>
@@ -188,14 +196,14 @@ export function relatorioHtml(r: DadosDoRelatorio): string {
 
   const listaDesconto = doDesconto.length
     ? `<table class="mini"><thead><tr><th>Data</th><th>Valor</th><th>Por quê</th></tr></thead><tbody>${doDesconto.map((d) =>
-      `<tr><td>${dataBr(d.data)}</td><td class="neg">${brl(d.descontoCentavos + d.dsrCentavos)}</td><td>${esc(porQueDesconto(d) || status(d))}</td></tr>`).join('')}
+      `<tr><td>${dataBr(d.data)}</td><td class="neg">${brl(d.descontoCentavos + d.dsrCentavos)}</td><td>${esc(porQueDesconto(d, cfg) || status(d))}</td></tr>`).join('')}
       <tr class="total"><td>Total</td><td class="neg">${brl(res.descontoCentavos)}</td><td></td></tr></tbody></table>`
     : '<p class="nada">Nenhum desconto em R$ no período.</p>';
 
   const listaExtra = comExtra.length
     ? `<table class="mini"><thead><tr><th>Data</th><th>Extra</th><th>Destino</th></tr></thead><tbody>${comExtra.map((d) =>
       `<tr><td>${dataBr(d.data)}</td><td class="pos">${h(d.extraMinutos)}</td><td>${d.extraDestino === 'banco' ? 'banco de horas' : `pagamento: ${brl(d.valorExtraCentavos)} (+${d.pctExtra}%)`}</td></tr>`).join('')}
-      <tr class="total"><td>Total</td><td class="pos">${h(res.extraMinutos)}</td><td>${h(res.extraPagamentoMinutos)} pagas (${brl(res.valorExtraCentavos)}) · ${h(res.extraBancoMinutos)} no banco</td></tr></tbody></table>`
+      <tr class="total"><td>Total</td><td class="pos">${h(res.extraMinutos)}</td><td>${h(res.extraPagamentoMinutos)} pagas (${brl(res.valorExtraCentavos)})${usaBanco ? ` · ${h(res.extraBancoMinutos)} no banco` : ''}</td></tr></tbody></table>`
     : '<p class="nada">Nenhuma hora extra no período.</p>';
 
   const jornada = cfg
@@ -217,7 +225,7 @@ export function relatorioHtml(r: DadosDoRelatorio): string {
   .card span { display: block; color: #666; font-size: 8.5px; text-transform: uppercase; letter-spacing: .02em; }
   .card b { font-size: 13px; display: block; margin-top: 1px; } .card i { display: block; color: #777; font-style: normal; font-size: 8.5px; margin-top: 1px; }
   .card.neg b { color: #b91c1c; } .card.pos b { color: #15803d; }
-  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; } .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .bloco h3 { font-size: 10.5px; margin: 0 0 4px; } .bloco p { margin: 0 0 4px; color: #333; }
   table { width: 100%; border-collapse: collapse; }
   th, td { border-bottom: 1px solid #e5e5e5; padding: 3px 4px; text-align: left; vertical-align: top; }
@@ -239,12 +247,12 @@ export function relatorioHtml(r: DadosDoRelatorio): string {
 <div class="cards">
   ${card('Horas previstas', h(res.previstoMinutos))}
   ${card('Horas trabalhadas', h(res.trabalhadoMinutos))}
-  ${card('Horas extras', h(res.extraMinutos), `${h(res.extraPagamentoMinutos)} pagas · ${h(res.extraBancoMinutos)} no banco`, res.extraMinutos ? 'pos' : '')}
-  ${card('Atraso bruto', h(res.atrasoMinutos), 'informativo, já está no saldo')}
-  ${card('Saída antecipada bruta', h(res.saidaAntecipadaMinutos), 'informativo, já está no saldo')}
+  ${card('Horas extras', h(res.extraMinutos), usaBanco ? `${h(res.extraPagamentoMinutos)} pagas · ${h(res.extraBancoMinutos)} no banco` : 'todas pagas em folha', res.extraMinutos ? 'pos' : '')}
+  ${card('Atraso bruto', h(res.atrasoMinutos), 'informativo (inclui a tolerância)')}
+  ${card('Saída antecipada bruta', h(res.saidaAntecipadaMinutos), 'informativo (inclui a tolerância)')}
   ${card('Faltas · Ausências justificadas', `${res.faltas} · ${res.justificadas}`)}
-  ${card('Banco de horas do período', h(res.bancoMinutos), 'em horas, a compensar', res.bancoMinutos < 0 ? 'neg' : res.bancoMinutos > 0 ? 'pos' : '')}
-  ${card('Banco acumulado', h(r.bancoAcumuladoMinutos), `antes do período: ${h(bancoAnterior)}`, r.bancoAcumuladoMinutos < 0 ? 'neg' : r.bancoAcumuladoMinutos > 0 ? 'pos' : '')}
+  ${usaBanco ? card('Banco de horas do período', h(res.bancoMinutos), 'em horas, a compensar', res.bancoMinutos < 0 ? 'neg' : res.bancoMinutos > 0 ? 'pos' : '') : card('Saldo do mês', h(res.saldoMinutos), 'trabalhadas − previstas, depois da tolerância', res.saldoMinutos < 0 ? 'neg' : res.saldoMinutos > 0 ? 'pos' : '')}
+  ${usaBanco ? card('Banco acumulado', h(r.bancoAcumuladoMinutos), `antes do período: ${h(bancoAnterior)}`, r.bancoAcumuladoMinutos < 0 ? 'neg' : r.bancoAcumuladoMinutos > 0 ? 'pos' : '') : card('Banco de horas', 'não usa', 'atraso = desconto · extra = pagamento')}
   ${card('Valor da hora', brl(r.valorHoraCentavos))}
   ${card('Desconto em R$', brl(res.descontoCentavos), res.descontoDsrCentavos ? `inclui DSR ${brl(res.descontoDsrCentavos)}` : 'horas descontadas no salário', res.descontoCentavos ? 'neg' : '')}
   ${card('Horas extras a pagar', brl(res.valorExtraCentavos), '', res.valorExtraCentavos ? 'pos' : '')}
@@ -252,22 +260,22 @@ export function relatorioHtml(r: DadosDoRelatorio): string {
 </div>
 
 <h2>2. Como chegamos nos números</h2>
-<div class="grid3">
-  <div class="bloco">
+<div class="${usaBanco ? 'grid3' : 'grid2'}">
+  ${usaBanco ? `<div class="bloco">
     <h3>Banco de horas: ${h(res.bancoMinutos)}</h3>
-    <p>É a soma dos dias abaixo. Fica em <b>horas</b> para compensar; não é descontado em R$ (a menos que seja convertido).</p>
+    <p>É a soma dos dias abaixo. Fica em <b>horas</b> para compensar; não é descontado em R$.</p>
     ${listaBanco}
-  </div>
+  </div>` : ''}
   <div class="bloco">
     <h3>Desconto em R$: ${brl(res.descontoCentavos)}</h3>
-    <p>Horas descontadas × valor da hora (${brl(r.valorHoraCentavos)})${res.descontoDsrCentavos ? ', mais o DSR das semanas com falta' : ''}. Não está no banco de horas (não desconta duas vezes).</p>
+    <p>Horas descontadas × valor da hora (${brl(r.valorHoraCentavos)})${res.descontoDsrCentavos ? ', mais o DSR das semanas com falta' : ''}${cfg?.saldoNegativoDestino !== 'banco' ? '. Inclui atraso e saída antecipada além da tolerância' : ''}. Não está no banco de horas (não desconta duas vezes).</p>
     ${listaDesconto}
   </div>
   <div class="bloco">
     <h3>Horas extras: ${h(res.extraMinutos)}</h3>
-    <p>O que passou do horário. As pagas vão para a folha com o adicional; as do banco somam no banco de horas.</p>
+    <p>O que passou do horário. ${usaBanco ? 'As pagas vão para a folha com o adicional; as do banco somam no banco de horas.' : 'Todas vão para a folha, com o adicional.'}</p>
     ${listaExtra}
-    <p style="margin-top:6px"><b>Atraso bruto (${h(res.atrasoMinutos)}) e saída antecipada (${h(res.saidaAntecipadaMinutos)})</b> são só informativos: o tempo já está no saldo de cada dia e no banco. Não descontar de novo.</p>
+    <p style="margin-top:6px"><b>Atraso bruto (${h(res.atrasoMinutos)}) e saída antecipada (${h(res.saidaAntecipadaMinutos)})</b> são só informativos (somam até os minutos dentro da tolerância). O que passou da tolerância já está no ${cfg?.saldoNegativoDestino === 'banco' ? 'banco de horas' : 'desconto em R$'}. Não descontar de novo.</p>
   </div>
 </div>
 
@@ -278,21 +286,24 @@ export function relatorioHtml(r: DadosDoRelatorio): string {
     ${jornada ? `<li><b>Jornada prevista:</b> ${esc(jornada)}.</li>` : ''}
     <li><b>Tolerância:</b> ${cfg ? cfg.toleranciaMinutos : 10} min por período (manhã e tarde). Até isso vale zero; passou, conta o tempo inteiro.</li>
     <li><b>Saldo do dia</b> = horas trabalhadas − horas previstas, depois da tolerância.</li>
-    <li><b>Banco de horas:</b> saldo negativo ou positivo fica em horas, para compensar. Só vira R$ se for convertido (aparece na coluna Desconto).</li>
+    ${cfg?.saldoNegativoDestino === 'banco'
+      ? '<li><b>Atraso e saída antecipada</b> (além da tolerância) ficam no <b>banco de horas</b>, para compensar. Só viram R$ se forem convertidos (aparece na coluna Desconto).</li>'
+      : '<li><b>Atraso e saída antecipada</b> (além da tolerância) são <b>descontados em R$</b>: minutos × valor da hora. Não entram no banco de horas (não descontam duas vezes).</li>'}
+    ${usaBanco ? '<li><b>Banco de horas:</b> o que ficou em horas para compensar (hora extra mandada para o banco, ou lançamentos no banco).</li>' : '<li><b>Banco de horas:</b> não é usado. Atraso e saída antecipada são descontados em R$ e a hora extra é paga em folha no mesmo mês.</li>'}
     <li><b>Desconto em R$:</b> horas não trabalhadas × valor da hora${cfg && !cfg.valorHoraCentavos && cfg.divisorMensal ? ` (salário ÷ ${cfg.divisorMensal})` : ''}. Falta também desconta o DSR: ${esc(dsrRegra)}; uma vez por semana.</li>
-    <li><b>Hora extra:</b> ${cfg ? `+${cfg.pctExtraUtil}% em dia útil e +${cfg.pctExtraDomingoFeriado}% em domingo/feriado` : 'com o adicional cadastrado'}. Vai para pagamento ou para o banco, conforme a coluna Extra.</li>
-    <li><b>Atraso bruto e saída antecipada</b> são informativos (já estão no saldo). Abonos, atestados e descontos lançados à mão aparecem na coluna Observações.</li>
+    <li><b>Hora extra:</b> ${cfg ? `+${cfg.pctExtraUtil}% em dia útil e +${cfg.pctExtraDomingoFeriado}% em domingo/feriado` : 'com o adicional cadastrado'}. ${usaBanco ? 'Vai para pagamento ou para o banco, conforme a coluna Extra.' : 'Paga em folha no mesmo mês.'}</li>
+    <li><b>Atraso bruto e saída antecipada brutos</b> (resumo) somam todos os minutos, inclusive os dentro da tolerância: são só informação. O que vale é o Saldo e o Desconto. Abonos, atestados e descontos lançados à mão aparecem na coluna Observações.</li>
   </ol>
 </div>
 
 <h2 class="quebra">4. Espelho dia a dia</h2>
 <table><thead><tr>
   <th>Data</th><th>Dia</th><th>Batidas</th><th>Prev.</th><th>Trab.</th><th>Atraso</th><th>Saída antec.</th>
-  <th>Saldo</th><th>Banco</th><th>Extra</th><th>Desconto</th><th>Situação / observações</th>
+  <th>Saldo</th>${usaBanco ? '<th>Banco</th>' : ''}<th>Extra</th><th>Desconto</th><th>Situação / observações</th>
 </tr></thead>
 <tbody>${linhasDoDia}
   <tr class="total"><td colspan="3">Total</td><td>${h(res.previstoMinutos)}</td><td>${h(res.trabalhadoMinutos)}</td><td>${h(res.atrasoMinutos)}</td>
-  <td>${h(res.saidaAntecipadaMinutos)}</td><td>${h(res.saldoMinutos)}</td><td>${h(res.bancoMinutos)}</td><td>${h(res.extraMinutos)}</td>
+  <td>${h(res.saidaAntecipadaMinutos)}</td><td>${h(res.saldoMinutos)}</td>${usaBanco ? `<td>${h(res.bancoMinutos)}</td>` : ''}<td>${h(res.extraMinutos)}</td>
   <td>${brl(res.descontoCentavos)}</td><td></td></tr>
 </tbody></table>
 <div class="assin"><div>Colaborador</div><div>Empresa</div></div>

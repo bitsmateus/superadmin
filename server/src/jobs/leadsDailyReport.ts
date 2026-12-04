@@ -1,11 +1,12 @@
 import { paginaDoCloser } from '../lib/crmConsolidado.js';
 import { query, queryOne } from '../db.js';
-import { POS_REUNIAO_STATUSES, REUNIAO_STATUSES } from '../routes/leadBoards.js';
+import { REUNIAO_STATUSES } from '../routes/leadBoards.js';
 import {
   blocoLigacoes, blocoReunioes, blocoRetornos, montarResumoAgendamentos,
   type AgendamentoDoDia, type LigacoesDoDia, type RetornosDoDia,
 } from '../lib/resumoAgendamentos.js';
 import { ROTULO_ADIADO, ROTULO_RETORNOU, ROTULO_SEM_RESPOSTA } from '../lib/retornoProposta.js';
+import { quemAgendouAviso } from '../lib/avisoAgendamento.js';
 import { sendToGroupWith } from '../lib/supportGroup.js';
 import { config3C, listarLigacoes, normalizarLigacao, type Ligacao } from '../lib/tresC.js';
 import { agentesPorAba, ehDaPessoa } from '../routes/ligacoes3c.js';
@@ -31,25 +32,37 @@ function spAgora(): { dia: string; hora: number; minuto: number } {
 }
 
 /**
- * Os agendamentos do dia: leads cuja PRIMEIRA ida pra "Reunião agendada" foi nesse dia e que seguem no funil (mesma
- * regra do "Agendamentos por canal" das métricas). Só a lead original — sem a cópia do closer, a da IA e a de Vendas.
+ * Os agendamentos do dia: os "Agendou ✅" que saíram no grupo nesse dia (agendamento_avisos), pra o total bater com o
+ * que o grupo viu. Pega o que a conta antiga (1ª mudança de Status pra "Reunião agendada" na Linha do tempo) perdia: o
+ * card que a IA Luiza já cria em Reunião agendada, a etiqueta escrita diferente em outra aba e o lead reagendado pra
+ * outro horário (que avisa de novo). Quem agendou vem do próprio aviso; nos avisos de antes disso, da Linha do tempo da
+ * lead achada pela chave do aviso (telefone ou id). O canal é o "Agendado por" do card.
  */
 export async function agendamentosDoDia(dia: string): Promise<AgendamentoDoDia[]> {
-  return query<AgendamentoDoDia>(
-    `SELECT COALESCE(pa.actor_name, '') AS autor, lr.sdr, lr.agendado_por AS canal
-     FROM lead_rows lr
-     JOIN lead_boards lb ON lb.id = lr.board_id
-     JOIN LATERAL (
-       SELECT le.actor_name, le.created_at FROM lead_events le
-       WHERE le.lead_row_id = lr.id AND le.type = 'status' AND le.to_value = $1
-       ORDER BY le.created_at ASC LIMIT 1
-     ) pa ON true
-     WHERE lb.is_vendas = false AND lr.deleted_at IS NULL
-       AND lr.espelho_origem_id IS NULL AND lr.copia_ia_origem_id IS NULL AND lr.venda_origem_id IS NULL
-       AND (lr.status = ANY($2) OR lr.status = ANY($3) OR lr.status = 'Perdidos')
-       AND (pa.created_at AT TIME ZONE '${TZ}')::date = $4::date`,
-    [REUNIAO_STATUSES[0], REUNIAO_STATUSES, POS_REUNIAO_STATUSES, dia]
+  const rows = await query<{ quem: string | null; ator: string | null; sdr: string; canal: string }>(
+    `SELECT a.quem, ev.actor_name AS ator, COALESCE(lr.sdr, '') AS sdr, COALESCE(lr.agendado_por, '') AS canal
+     FROM agendamento_avisos a
+     LEFT JOIN LATERAL (
+       SELECT r.id, r.sdr, r.agendado_por FROM lead_rows r
+       WHERE r.id = a.lead_row_id
+          OR (a.lead_row_id IS NULL AND (r.id::text = a.chave
+              OR (length(a.chave) = 8 AND right(regexp_replace(COALESCE(r.telefone, ''), '[^0-9]', '', 'g'), 8) = a.chave)))
+       ORDER BY (r.id = a.lead_row_id) DESC NULLS LAST, (r.deleted_at IS NULL) DESC,
+                (r.espelho_origem_id IS NULL AND r.copia_ia_origem_id IS NULL AND r.venda_origem_id IS NULL) DESC, r.updated_at DESC
+       LIMIT 1
+     ) lr ON true
+     LEFT JOIN LATERAL (
+       SELECT le.actor_name FROM lead_events le
+       WHERE a.quem IS NULL AND le.lead_row_id = lr.id AND le.type IN ('status', 'board')
+         AND translate(lower(COALESCE(le.to_value, '')), 'ãâá', 'aaa') LIKE '%reuniao%agendada%'
+         AND le.created_at <= a.enviado_em + interval '1 minute'
+       ORDER BY le.created_at DESC LIMIT 1
+     ) ev ON true
+     WHERE (a.enviado_em AT TIME ZONE '${TZ}')::date = $1::date
+     ORDER BY a.enviado_em`,
+    [dia]
   );
+  return rows.map((r) => ({ autor: r.quem ?? quemAgendouAviso(r.ator ?? '', r.sdr), sdr: r.sdr, canal: r.canal }));
 }
 
 /**

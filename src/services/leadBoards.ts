@@ -4,6 +4,7 @@ import type { LeadBoard, LeadBoardPage, LeadRow } from '@/types/leadBoard'
 import { leadPagesService } from '@/services/leadPages'
 import { saoAbasJuntas } from '@/lib/abasJuntas'
 import { ehQuadroDeFollowUpAgendado } from '@/lib/followUpAgendado'
+import { agendamentoLevaPraReuniao, quadroDeReuniaoAgendada } from '@/lib/agendamentoLevaPraReuniao'
 import { abaComRegraDeStatus, campoOk, ehSdrDaIa, exigenciasDoStatus, leadCobraMotivo, mesmoStatus, motivoValido, ofereceAgendadoPelaIa, statusExigeMotivo, type CampoDoPopup } from '@/lib/regraDoStatus'
 
 function uuid(): string {
@@ -314,6 +315,8 @@ export type PedidoDeDadoDoStatus = {
 /** O que o popup devolve: os campos preenchidos (e o SDR, se a opção da IA mudou), ou null se cancelou. */
 export type RespostaDoPedido = Partial<Record<CampoDoPopup, string>> & { sdr?: string }
 let pedirDadoDoStatus: ((p: PedidoDeDadoDoStatus) => Promise<RespostaDoPedido | null>) | null = null
+/** Leads com o popup de "Reunião agendada" aberto por terem preenchido o Agendamento (não abre de novo a cada clique). */
+const agendandoAgora = new Set<string>()
 export function registrarPedidoDeDadoDoStatus(fn: (p: PedidoDeDadoDoStatus) => Promise<RespostaDoPedido | null>): () => void {
   pedirDadoDoStatus = fn
   return () => { if (pedirDadoDoStatus === fn) pedirDadoDoStatus = null }
@@ -516,17 +519,43 @@ export const leadBoardsService = {
     const prev = rows[idx]
     // Entrando no "Follow-up Agendado": a data nova ainda não foi retornada (desmarca o "retornado" de um retorno antigo).
     const destino = patchOriginal.boardId && patchOriginal.boardId !== prev.boardId ? boards.find((b) => b.id === patchOriginal.boardId) : undefined
-    const patch: Partial<LeadRow> = destino && ehQuadroDeFollowUpAgendado(destino.name) && prev.retornado && !('retornado' in patchOriginal)
+    let patch: Partial<LeadRow> = destino && ehQuadroDeFollowUpAgendado(destino.name) && prev.retornado && !('retornado' in patchOriginal)
       ? { ...patchOriginal, retornado: false } : patchOriginal
+    // Preencheu o Agendamento (ficha ou lista) de um lead que ainda não chegou na reunião: vai junto pro quadro
+    // "Reunião agendada" da aba — o servidor acerta o Status pelo quadro. O popup abre UMA vez, com a data escolhida
+    // pra conferir o horário (o calendário salva a cada clique: dia, depois hora) e o que faltar (Agendado por…).
+    let agendamentoSugerido: string | undefined
+    if ('agendamento' in patch && !('status' in patch) && !('boardId' in patch) && agendamentoLevaPraReuniao(prev, patch.agendamento)) {
+      const page = boards.find((b) => b.id === prev.boardId)?.page
+      const reuniao = page ? quadroDeReuniaoAgendada(boards, page) : undefined
+      if (reuniao && reuniao.id !== prev.boardId && pedirDadoDoStatus) {
+        if (agendandoAgora.has(id)) return
+        agendamentoSugerido = patch.agendamento
+        const { agendamento: _, ...resto } = patch
+        patch = { ...resto, boardId: reuniao.id }
+      }
+    }
     // Entrando em "Reunião agendada"/"Proposta enviada" (CRM do Arthur/Luis): antes pede a data e o horário no
     // popup. Sem confirmar, o lead fica onde estava. Se o próprio patch já traz o dado, segue direto.
     const exig = exigenciaDaMudanca(prev, patch)
+    // Sem popup nessa aba: a data escolhida vai direto junto com a troca de quadro.
+    if (agendamentoSugerido && !exig) patch = { ...patch, agendamento: agendamentoSugerido }
     if (exig && pedirDadoDoStatus) {
+      if (agendamentoSugerido) agendandoAgora.add(id)
       void pedirDadoDoStatus({
         nome: prev.nome || prev.empresa || 'Lead sem nome', status: exig.status, campos: exig.campos,
-        valores: { ...valoresDoLead(prev), ...valoresDoLead(patch as Partial<LeadRow>) },
+        // Só o que o patch traz de fato por cima do lead (o resto vem preenchido com o que ele já tem).
+        valores: {
+          ...valoresDoLead(prev),
+          ...Object.fromEntries(Object.entries(valoresDoLead(patch as Partial<LeadRow>)).filter(([k, v]) => v && k in patch)),
+          ...(agendamentoSugerido ? { agendamento: agendamentoSugerido } : {}),
+        },
         oferecerIa: exig.oferecerIa, copiaNaIa: exig.copiaNaIa, iaJaMarcada: ehSdrDaIa(patch.sdr ?? prev.sdr),
-      }).then((resposta) => { if (resposta) leadBoardsService.updateRow(id, { ...patch, ...resposta }) })
+      }).then((resposta) => {
+        agendandoAgora.delete(id)
+        // O popup pode não ter pedido a data (só a origem, por ex.): a escolhida no calendário vai junto.
+        if (resposta) leadBoardsService.updateRow(id, { ...patch, ...(agendamentoSugerido ? { agendamento: agendamentoSugerido } : {}), ...resposta })
+      })
       return
     }
     const agora = new Date().toISOString()

@@ -2416,6 +2416,10 @@ END; $$`);
       enviado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (chave, agendamento)
     )`);
+    // O resumo das 19h conta pelos avisos que saíram no dia (o mesmo "Agendou ✅" que o grupo vê): guarda a lead e
+    // quem agendou no envio. Os avisos antigos acham a lead pela chave (telefone ou id).
+    await pool.query(`ALTER TABLE agendamento_avisos ADD COLUMN IF NOT EXISTS lead_row_id UUID`);
+    await pool.query(`ALTER TABLE agendamento_avisos ADD COLUMN IF NOT EXISTS quem TEXT`);
     if (!existia) {
       const { rows } = await pool.query<{
         id: string; telefone: string; espelho_origem_id: string | null; copia_ia_origem_id: string | null; agendamento: string;

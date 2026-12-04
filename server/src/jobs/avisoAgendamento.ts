@@ -30,13 +30,14 @@ export async function avisarAgendamentoNoGrupo(leadRowId: string, autor: string)
 
     const chave = chaveDoAviso(r);
     const horario = (r.agendamento ?? '').slice(0, 16);
+    const quem = quemAgendouAviso(autor, r.sdr ?? '');
     const reservou = await query(
-      `INSERT INTO agendamento_avisos (chave, agendamento) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING chave`,
-      [chave, horario]
+      `INSERT INTO agendamento_avisos (chave, agendamento, lead_row_id, quem) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING chave`,
+      [chave, horario, r.id, quem]
     );
     if (!reservou.length) return;
 
-    const texto = montarAvisoAgendamento({ ...r, quem: quemAgendouAviso(autor, r.sdr ?? '') });
+    const texto = montarAvisoAgendamento({ ...r, quem });
     const res = await sendToGroupWith(conexao, grupo, texto, `agendou-${r.id}`);
     if (!res.ok) {
       console.error('[aviso-agendamento] falha ao enviar:', res.reason ?? res.status ?? res.detail);

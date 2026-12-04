@@ -4,6 +4,8 @@
  * (as mesmas regras do ProtectedRoute), então aqui nada aparece que ela não abriria.
  */
 
+import { caminhoComIdDaAba } from './enderecoDaAba'
+
 export type GrupoDaPagina = 'Suporte' | 'Comercial' | 'Demandas' | 'NX Digital' | 'Demo Studio' | 'Gestão' | 'Sistema'
 
 /** Nome do ícone (lucide) — a tela traduz. Fica como texto pra este arquivo continuar puro (e testável). */
@@ -101,7 +103,8 @@ export function catalogoDePaginas(entrada: {
 
 /** A tela do catálogo que corresponde a um endereço (a própria, ou a "mãe": /clients/123 -> Clientes). */
 export function paginaDoEndereco(catalogo: PaginaDoSistema[], pathname: string): PaginaDoSistema | null {
-  const limpo = pathname.replace(/\/+$/, '') || '/'
+  // /comercial/crm-luis é o apelido da aba crm-arthur (o catálogo guarda o id).
+  const limpo = caminhoComIdDaAba(pathname).replace(/\/+$/, '') || '/'
   if (limpo === '/') return null
   const exata = catalogo.find((x) => x.to === limpo)
   if (exata) return exata

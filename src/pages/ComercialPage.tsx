@@ -10,6 +10,7 @@ import { ABAS_JUNTAS, abaDeFora } from '@/lib/abasJuntas'
 import { useLeadPages, useLeadPagesBooted } from '@/hooks/useLeadPages'
 import { useLeadBoards } from '@/hooks/useLeadBoards'
 import { PipelineSectionTabs } from '@/components/support/PipelineSectionTabs'
+import { abaDoSlug, slugDaAba } from '@/lib/enderecoDaAba'
 
 /** Abas que viraram o CRM unificado (ver server/src/lib/regrasDaConsolidacao.ts, ABAS_SUBSTITUIDAS). */
 const ABA_UNIFICADA = 'crm-arthur'
@@ -19,7 +20,8 @@ const ABAS_SUBSTITUIDAS = new Set(['crm-luis-2', 'crm-luis-closer'])
  * Arthur, ou qualquer outra que um admin tenha criado/duplicado — ver lead_pages.section). Uma
  * rota só por menu (/comercial/:pageId e /demandas/:pageId) — não são páginas fixas no código. */
 export function ComercialPage() {
-  const { pageId } = useParams<{ pageId: string }>()
+  // O pedaço da URL pode ser o apelido da aba (/comercial/crm-luis = aba crm-arthur, ver lib/enderecoDaAba.ts).
+  const { pageId: slug } = useParams<{ pageId: string }>()
   const location = useLocation()
   // /pipeline/crm/:id = aba de Demandas que mora no Pipeline do Suporte (lead_pages.no_pipeline).
   const noPipeline = location.pathname.startsWith('/pipeline/crm')
@@ -28,6 +30,8 @@ export function ComercialPage() {
   const booted = useLeadPagesBooted()
   const pages = useLeadPages()
   const boards = useLeadBoards()
+  const idsAtivos = pages.map((p) => p.id)
+  const pageId = abaDoSlug(slug ?? '', idsAtivos)
   // A aba que contém o quadro de vendas não é um CRM: ela é o fechado do período (nome, MRR,
   // implementação e totais), então renderiza outra tela. Casa pelo quadro marcado, não pelo nome
   // da aba — assim renomear "Vendas" não quebra nada.
@@ -59,7 +63,7 @@ export function ComercialPage() {
   // CRM LUIS e CRM LUIS CLOSER foram pro CRM LUIS ATUALIZADO (consolidação): arquivadas, o endereço antigo (e o
   // ?lead= dos links antigos) abre lá. Desarquivadas, abrem normal.
   if (!exists && section === 'comercial' && ABAS_SUBSTITUIDAS.has(pageId as string)) {
-    return <Navigate to={`/comercial/${ABA_UNIFICADA}${location.search}`} replace />
+    return <Navigate to={`/comercial/${slugDaAba(ABA_UNIFICADA, idsAtivos)}${location.search}`} replace />
   }
   if (!exists) {
     // Aba não existe (ou foi arquivada) — manda pra primeira disponível do MESMO menu (Comercial
@@ -68,11 +72,16 @@ export function ComercialPage() {
     return <Navigate to={fallback ? `${basePath}/${fallback.id}` : '/'} replace />
   }
 
+  // Endereço antigo da aba que ganhou apelido (/comercial/crm-arthur): vai pro novo, com o ?lead= junto.
+  if (section === 'comercial' && slug !== slugDaAba(pageId, idsAtivos)) {
+    return <Navigate to={`${basePath}/${slugDaAba(pageId, idsAtivos)}${location.search}`} replace />
+  }
+
   // Aba que vive dentro de outra (CRM IA LUIZA dentro do CRM ARTHUR): o endereço antigo abre a aba lá dentro.
   // Quem não enxerga a de fora continua abrindo esta sozinha.
   const fora = abaDeFora(pageId as string)
   if (fora && pages.some((p) => p.id === fora)) {
-    return <Navigate to={`${basePath}/${fora}?quadro=${pageId}`} replace />
+    return <Navigate to={`${basePath}/${slugDaAba(fora, idsAtivos)}?quadro=${pageId}`} replace />
   }
 
   if (isVendasPage) return <VendasView pageId={pageId as string} />

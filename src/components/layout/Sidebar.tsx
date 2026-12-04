@@ -80,6 +80,7 @@ import { Input } from '@/components/ui/Input'
 import type { LeadPage, LeadPageSection } from '@/types/leadBoard'
 import { ServerSwitcher } from './ServerSwitcher'
 import { ehDoSuporte } from '@/lib/doSuporte'
+import { caminhoComIdDaAba, slugDaAba } from '@/lib/enderecoDaAba'
 import { SinoDeNotificacoes } from '@/components/notificacoes/SinoDeNotificacoes'
 
 // "Tarefas" (/tarefas) saiu daqui de propósito — agora só se chega lá pela aba dentro de
@@ -180,7 +181,9 @@ const SUB_ABAS_DEMO_STUDIO = [
 /** Chave estável de um item do menu pra guardar a ordem: a rota, ou o id quando é uma cópia
  * ("Duplicar"), que tem rota própria. */
 function chaveDoItem(item: { to: string; pageId?: string }): string {
-  return item.pageId ?? item.to
+  // Aba com apelido no endereço (/comercial/crm-luis) guarda pelo id de sempre (/comercial/crm-arthur): a ordem e
+  // os fixados salvos antes do apelido continuam valendo.
+  return item.pageId ?? caminhoComIdDaAba(item.to)
 }
 
 /** Aba do Comercial/Demandas é a MESMA aba nos dois menus: um fixado salvo como /comercial/x continua valendo
@@ -410,7 +413,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
         // Aba que vive dentro de outra (CRM IA LUIZA, dentro do CRM ARTHUR) não ganha item próprio no menu: entra-se
         // por lá. Quem não enxerga a de fora continua com o item dela.
         .filter((p) => { const fora = abaDeFora(p.id); return !fora || !leadPages.some((o) => o.id === fora) })
-        .map((p) => ({ to: `/comercial/${p.id}`, label: p.name, icon: Contact }))
+        .map((p) => ({ to: `/comercial/${slugDaAba(p.id, leadPages.map((x) => x.id))}`, label: p.name, icon: Contact }))
     : []
   // O Dashboard Comercial entra na mesma lista dos demais — assim ele também pode ser arrastado
   // pra onde a pessoa quiser dentro do grupo, em vez de ficar preso no topo. A Agenda é a MESMA

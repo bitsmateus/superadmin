@@ -7,6 +7,7 @@ import { useSupportPages, useSupportPagesBooted } from '@/hooks/useSupportPages'
 import { MENU_ACCESS_ITEMS, acessoAAgenda } from '@/constants/menuAccess'
 import { canSeeFinancials } from '@/services/supabase'
 import { ehDoSuporte } from '@/lib/doSuporte'
+import { abaDoSlug } from '@/lib/enderecoDaAba'
 import type { LeadBoard, LeadPage } from '@/types/leadBoard'
 import type { SupportPage } from '@/services/supportPages'
 
@@ -53,7 +54,9 @@ export function liberadoParaRestrito(path: string, c: Contexto): boolean | 'carr
     const financeiras = new Set(c.boards.filter((b) => b.isVendas || b.isContrato).map((b) => b.page))
     if (!c.boardsBooted) return 'carregando'
     const abas = c.pages.filter((p) => !financeiras.has(p.id))
-    return aba[2] ? abas.some((p) => p.id === aba[2]) : abas.length > 0
+    // O endereço pode trazer o apelido da aba (/comercial/crm-luis = aba crm-arthur, ver enderecoDaAba).
+    const id = aba[2] ? abaDoSlug(aba[2], c.pages.map((p) => p.id)) : ''
+    return id ? abas.some((p) => p.id === id) : abas.length > 0
   }
 
   // Financeiro inteiro (Vendas, Contrato, painel financeiro): só administrador.

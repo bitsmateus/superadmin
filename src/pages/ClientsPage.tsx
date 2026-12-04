@@ -545,6 +545,7 @@ function StagePillFilter({
       onClick={onClick}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition-all',
+        !active && 'text-foreground/55 hover:bg-elevate/[0.04] hover:text-foreground',
       )}
       style={
         active
@@ -553,7 +554,7 @@ function StagePillFilter({
               color: style.text,
               boxShadow: `inset 0 0 0 1px ${style.ring}`,
             }
-          : { color: 'rgba(255,255,255,0.55)' }
+          : undefined
       }
     >
       <span

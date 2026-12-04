@@ -9,7 +9,7 @@ import { useTeamProfiles } from '@/hooks/useTeamProfiles'
 import {
   gestaoClientes, type GcSocialAnuncio, type GcSocialDesempenho, type GcSocialDoCliente, type GcSocialProducao,
 } from '@/services/gestaoClientes'
-import { artesFinais, copiar, mesDeHoje, nomeDoMes, somarMes } from '@/lib/socialArtes'
+import { artesFinais, copiar, miniaturaDe, urlParaBaixar, mesDeHoje, nomeDoMes, somarMes } from '@/lib/socialArtes'
 import { cn } from '@/lib/utils'
 
 /**
@@ -182,7 +182,7 @@ function ItemArte({ card, desempenho, podeDrive, temPasta, anuncios, carregarAnu
   return (
     <li className={cn('rounded-2xl border bg-surface', nova ? 'border-accent/50' : 'border-line')}>
       <button type="button" onClick={abrir} className="flex w-full items-center gap-3 p-3 text-left">
-        {capa ? <img src={capa.dataUrl} alt="" className="h-16 w-14 shrink-0 rounded-lg object-cover" /> : <span className="h-16 w-14 shrink-0 rounded-lg bg-elevate/[0.06]" />}
+        {capa ? <img src={miniaturaDe(capa)} alt="" className="h-16 w-14 shrink-0 rounded-lg object-cover" /> : <span className="h-16 w-14 shrink-0 rounded-lg bg-elevate/[0.06]" />}
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-1.5">
             <span className="truncate text-sm font-semibold text-foreground">{card.titulo}</span>
@@ -210,7 +210,7 @@ function ItemArte({ card, desempenho, podeDrive, temPasta, anuncios, carregarAnu
         <div className="space-y-3 border-t border-line p-3">
           <div className="flex flex-wrap gap-2">
             {finais.map((a, i) => (
-              <Button key={a.id} size="sm" variant="secondary" leftIcon={<Download className="h-3.5 w-3.5" />} onClick={() => baixar(a.name, a.dataUrl)}>
+              <Button key={a.id} size="sm" variant="secondary" leftIcon={<Download className="h-3.5 w-3.5" />} onClick={() => baixar(a.name, urlParaBaixar(a.dataUrl))}>
                 Baixar{finais.length > 1 ? ` ${i + 1}` : ''}
               </Button>
             ))}

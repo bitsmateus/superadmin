@@ -50,6 +50,28 @@ function salvarComo(href: string, nome: string) {
   a.remove()
 }
 
+/**
+ * Endereço que BAIXA o arquivo em vez de abrir. O arquivo vem do domínio da API, e o navegador ignora o
+ * atributo download de outro domínio: quem manda baixar é o servidor (?baixar=1). Data URL fica como está.
+ */
+export const urlParaBaixar = (url: string) => (/^https?:|^\/api\//.test(url) ? `${url}${url.includes('?') ? '&' : '?'}baixar=1` : url)
+
+/** A imagem pequena do anexo (pro quadro e listas); sem miniatura, a original. */
+export const miniaturaDe = (a: Pick<GcSocialAnexo, 'miniatura' | 'dataUrl'>) => a.miniatura || a.dataUrl
+
+/** O conteúdo do anexo em base64 (sem o "data:...,"), venha ele de link ou de data URL. */
+async function base64DoAnexo(url: string): Promise<string> {
+  if (url.startsWith('data:')) return url.slice(url.indexOf(',') + 1)
+  const blob = await (await fetch(url)).blob()
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const leitor = new FileReader()
+    leitor.onload = () => resolve(leitor.result as string)
+    leitor.onerror = reject
+    leitor.readAsDataURL(blob)
+  })
+  return dataUrl.slice(dataUrl.indexOf(',') + 1)
+}
+
 /** Baixa uma arte (imagem ou vídeo) pro computador. O nome do arquivo é o do próprio anexo. */
 export async function baixarAnexo(a: GcSocialAnexo): Promise<void> {
   if (a.videoId) {
@@ -58,7 +80,7 @@ export async function baixarAnexo(a: GcSocialAnexo): Promise<void> {
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
     return
   }
-  salvarComo(a.dataUrl, a.name || 'arte')
+  salvarComo(urlParaBaixar(a.dataUrl), a.name || 'arte')
 }
 
 /**
@@ -83,7 +105,7 @@ export async function baixarZipDasArtes(cards: Pick<GcSocialProducao, 'titulo' |
       for (let n = 2; usados.has(nome.toLowerCase()); n++) nome = `${base} (${n}).${ext}`
       usados.add(nome.toLowerCase())
       if (a.videoId) zip.file(nome, await gestaoClientes.baixarVideo(a.videoId))
-      else zip.file(nome, a.dataUrl.slice(a.dataUrl.indexOf(',') + 1), { base64: true })
+      else zip.file(nome, await base64DoAnexo(a.dataUrl), { base64: true })
       aoAndar?.(++feitos, total)
     }
   }
@@ -108,7 +130,7 @@ export const MAX_VIDEO_BYTES = 100 * 1024 * 1024
 
 /** A miniatura do card: a primeira imagem da arte final ou, num Reels, a capa do vídeo. */
 export const capaDoCard = (p: Pick<GcSocialProducao, 'anexos'>): string =>
-  imagensFinais(p)[0]?.dataUrl || midiasFinais(p).find((a) => a.type.startsWith('video/') && a.capa)?.capa || ''
+  (imagensFinais(p)[0] ? miniaturaDe(imagensFinais(p)[0]) : '') || midiasFinais(p).find((a) => a.type.startsWith('video/') && a.capa)?.capa || ''
 export const videoDoCard = (p: Pick<GcSocialProducao, 'anexos'>) => midiasFinais(p).find((a) => a.type.startsWith('video/'))
 
 /** O quadro que o vídeo está mostrando agora, como JPG (data URL). */

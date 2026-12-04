@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { gestaoClientes, type GcSocialMaterial } from '@/services/gestaoClientes'
+import { urlParaBaixar } from '@/lib/socialArtes'
 
 const MAX_BYTES = 5 * 1024 * 1024
 
@@ -120,7 +121,7 @@ export function ArquivosDoCliente({ clienteId }: { clienteId: string }) {
                     </span>
                   </button>
                 ) : (
-                  <a href={m.anexo?.dataUrl} download={m.anexo?.name} className="flex h-28 w-full flex-col items-center justify-center gap-1 bg-elevate/[0.03] text-foreground/40" title="Baixar">
+                  <a href={urlParaBaixar(m.anexo?.dataUrl ?? '')} download={m.anexo?.name} className="flex h-28 w-full flex-col items-center justify-center gap-1 bg-elevate/[0.03] text-foreground/40" title="Baixar">
                     <FileText className="h-8 w-8" />
                     <Download className="h-3.5 w-3.5" />
                   </a>

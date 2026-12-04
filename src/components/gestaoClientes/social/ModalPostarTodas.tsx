@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { gestaoClientes, type GcRedeSocial, type GcSocialAgendamento, type GcSocialProducao } from '@/services/gestaoClientes'
-import { anexarMidia, midiasFinais, videoDoCard } from '@/lib/socialArtes'
+import { anexarMidia, midiasFinais, miniaturaDe, videoDoCard } from '@/lib/socialArtes'
 import { cn } from '@/lib/utils'
 import { campoDataHora, legendaDosDetalhes } from './DetalheDaArte'
 import { CapaDoReels } from './CapaDoReels'
@@ -263,7 +263,7 @@ export function ModalPostarTodas({ aberto, onFechar, clienteId, cards, mes, onMu
                             ? <img key={a.id} src={a.capa} alt="" className="h-28 w-24 rounded-lg object-cover" />
                             : <span key={a.id} className="flex h-28 w-24 items-center justify-center rounded-lg bg-black text-xs text-white/60">Vídeo</span>)
                           : <video key={a.id} src={a.dataUrl} muted className="h-28 w-24 rounded-lg bg-black object-cover" />)
-                        : <img key={a.id} src={a.dataUrl} alt="" className="h-28 w-24 rounded-lg object-cover" />))}
+                        : <img key={a.id} src={miniaturaDe(a)} alt="" className="h-28 w-24 rounded-lg object-cover" />))}
                       {midias.length > 3 && <span className="flex h-28 w-8 items-center justify-center text-xs text-foreground/45">+{midias.length - 3}</span>}
                     </div>
                     <div className="min-w-0 flex-1 space-y-2">

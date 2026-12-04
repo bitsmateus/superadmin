@@ -1,5 +1,6 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import crypto from 'node:crypto';
+import sharp from 'sharp';
 import { pool, query, queryOne, withTransaction } from '../db.js';
 import { guardaDoCliente, sqlSoDoGestor, veTodosOsClientes, type UsuarioGc } from '../lib/gcAcesso.js';
 import { interpretarFinanceiro, resumirSaldos, type FinanceiroMeta } from '../lib/gcSaldo.js';
@@ -54,6 +55,47 @@ const SQL_AGENDAMENTO_DO_CARD = `(SELECT row_to_json(x) FROM (
     SELECT a.id, a.redes, a.formato, a.legenda, a.agendado_para, a.status, a.erro, a.resultado, a.publicado_em
     FROM gc_social_agendamentos a WHERE a.gc_producao_id = d.id AND a.status <> 'cancelado'
     ORDER BY a.created_at DESC LIMIT 1) x) AS agendamento`;
+
+/**
+ * Os anexos do card SEM o arquivo (dataUrl e capa em base64 chegam a 5MB cada): a lista do Social media de um
+ * cliente com muitas artes passava de dezenas de MB e travava a tela. O arquivo vai por link (comLinks).
+ */
+const SQL_ANEXOS_LEVES = `COALESCE((SELECT jsonb_agg((t.a - 'dataUrl' - 'capa') || jsonb_build_object(
+      'tem_dados', COALESCE(t.a->>'dataUrl', '') <> '',
+      'capa_v', CASE WHEN COALESCE(t.a->>'capa', '') <> '' THEN left(md5(t.a->>'capa'), 10) ELSE '' END) ORDER BY t.ord)
+    FROM jsonb_array_elements(d.anexos) WITH ORDINALITY AS t(a, ord)), '[]'::jsonb) AS anexos`;
+
+const UUID_MIDIA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function assinarMidia(origem: string, dono: string, anexo: string): string {
+  return crypto.createHmac('sha256', `social-midia:${process.env.JWT_SECRET ?? ''}`)
+    .update(`${origem}:${dono}:${anexo}`).digest('hex').slice(0, 32);
+}
+
+function assinaturaConfere(origem: string, dono: string, anexo: string, k: string): boolean {
+  const certo = Buffer.from(assinarMidia(origem, dono, anexo));
+  const veio = Buffer.from(k);
+  return veio.length === certo.length && crypto.timingSafeEqual(veio, certo);
+}
+
+/** Caminho (relativo à API) do arquivo de um anexo do Social media. A tela soma o endereço da API. */
+export function linkDaMidia(origem: 'p' | 'm', dono: string, anexo: string, tipo: 'arquivo' | 'mini' | 'capa', versao = ''): string {
+  return `/api/public/social-arquivo/${origem}/${dono}/${encodeURIComponent(anexo)}/${tipo}?k=${assinarMidia(origem, dono, anexo)}${versao ? `&v=${versao}` : ''}`;
+}
+
+type AnexoLeve = Record<string, unknown> & { id: string; type?: string; tem_dados?: boolean; capa_v?: string };
+type CardComAnexosLeves = Record<string, unknown> & { id: string; anexos: AnexoLeve[] | null };
+
+/** Troca o arquivo de cada anexo por links: dataUrl = o original, miniatura = imagem reduzida, capa = capa do Reels. */
+export function comLinks<T extends CardComAnexosLeves>(card: T): T {
+  const anexos = (card.anexos ?? []).map(({ tem_dados, capa_v, ...a }) => ({
+    ...a,
+    dataUrl: tem_dados ? linkDaMidia('p', card.id, a.id, 'arquivo') : '',
+    miniatura: tem_dados && String(a.type ?? '').startsWith('image/') ? linkDaMidia('p', card.id, a.id, 'mini') : '',
+    capa: capa_v ? linkDaMidia('p', card.id, a.id, 'capa', capa_v) : '',
+  }));
+  return { ...card, anexos };
+}
 
 const CAMPOS_SERVICO = [
   'tipo', 'descricao_plano', 'investimento_previsto_mensal', 'data_inicio', 'data_renovacao', 'status',
@@ -2512,7 +2554,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
   // o que está em produção e qual editor está editando.
   // Um card de produção como a tela usa: dados, etapa, carimbos da aprovação, IA, desempenho e o histórico.
   const SELECT_PRODUCAO = `
-    SELECT d.id, d.gc_cliente_id, d.titulo, d.descricao, d.status, d.editor_id, e.name AS editor_nome, d.anexos, ${SQL_AGENDAMENTO_DO_CARD},
+    SELECT d.id, d.gc_cliente_id, d.titulo, d.descricao, d.status, d.editor_id, e.name AS editor_nome, ${SQL_ANEXOS_LEVES}, ${SQL_AGENDAMENTO_DO_CARD},
            to_char(d.prazo, 'YYYY-MM-DD') AS prazo, d.mes, d.ajuste_pedido, d.enviado_cliente_em, d.aprovado_em, d.aprovado_por,
            d.trafego_em, d.visto_trafego_em, d.revisao_ia, d.copy_anuncio, d.ad_ids, d.drive_link, d.drive_enviado_em,
            d.criado_por, cp.name AS criado_por_nome, d.created_at, d.updated_at,
@@ -2520,6 +2562,57 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
                        'created_at', ev.created_at) ORDER BY ev.created_at)
                      FROM gc_social_eventos ev WHERE ev.gc_producao_id = d.id), '[]'::jsonb) AS eventos
     FROM gc_social_producao d LEFT JOIN profiles e ON e.id = d.editor_id LEFT JOIN profiles cp ON cp.id = d.criado_por`;
+
+  /** Um card pronto pra tela: anexos com links no lugar do arquivo. */
+  const cardPorId = async (id: string) => {
+    const c = await queryOne<CardComAnexosLeves>(`${SELECT_PRODUCAO} WHERE d.id = $1`, [id]);
+    return c ? comLinks(c) : c;
+  };
+
+  // GET /api/public/social-arquivo/:origem/:dono/:anexo/:tipo?k= — o arquivo de um anexo do Social media.
+  // origem p = card de produção (dono = card, anexo = id do anexo); m = material (dono = material).
+  // tipo: arquivo (o original), mini (imagem reduzida pro quadro) ou capa (a capa do Reels).
+  // Sem login porque <img> não manda o token: quem abre precisa do k, a assinatura que só o servidor gera
+  // (linkDaMidia) e que só sai pra quem já pode ver o card. O conteúdo de um anexo não muda (cada upload
+  // ganha id novo; a capa leva ?v=), então o navegador guarda por um ano.
+  app.get<{ Params: { origem: string; dono: string; anexo: string; tipo: string }; Querystring: { k?: string; baixar?: string } }>(
+    '/api/public/social-arquivo/:origem/:dono/:anexo/:tipo',
+    async (req, reply) => {
+      const { origem, dono, anexo, tipo } = req.params;
+      const naoAchei = () => reply.status(404).send({ message: 'Arquivo não encontrado' });
+      if ((origem !== 'p' && origem !== 'm') || !['arquivo', 'mini', 'capa'].includes(tipo) || !UUID_MIDIA.test(dono)) return naoAchei();
+      if (!assinaturaConfere(origem, dono, anexo, String(req.query.k ?? ''))) return naoAchei();
+      const r = origem === 'p'
+        ? await queryOne<{ a: { dataUrl?: string; capa?: string; name?: string } | null }>(
+          `SELECT (SELECT a FROM jsonb_array_elements(anexos) a WHERE a->>'id' = $2 LIMIT 1) AS a FROM gc_social_producao WHERE id = $1`,
+          [dono, anexo])
+        : await queryOne<{ a: { dataUrl?: string; capa?: string; name?: string } | null }>('SELECT anexo AS a FROM gc_social_materiais WHERE id = $1', [dono]);
+      const a = r?.a;
+      const fonte = String((tipo === 'capa' ? a?.capa : a?.dataUrl) ?? '');
+      const m = /^data:([\w.+-]+\/[\w.+-]+)(?:;[^,]*)?;base64,/.exec(fonte);
+      if (!a || !m) return naoAchei();
+      let tipoConteudo = m[1].toLowerCase();
+      let corpo: Buffer = Buffer.from(fonte.slice(m[0].length), 'base64');
+      if (tipo === 'mini' && /^image\/(jpeg|png|webp)$/.test(tipoConteudo)) {
+        try {
+          corpo = await sharp(corpo).rotate().resize(480, 480, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 72 }).toBuffer();
+          tipoConteudo = 'image/webp';
+        } catch {
+          // Imagem que o sharp não lê: vai a original, que o navegador mostra do mesmo jeito.
+        }
+      }
+      const nome = String(a.name || 'arquivo').replace(/[^\w.\- ]+/g, '_').slice(0, 120) || 'arquivo';
+      // Só imagem (menos SVG), vídeo e PDF abrem no navegador; o resto sempre baixa. CSP sandbox: nada roda.
+      const abreNaTela = /^(image\/(?!svg)|video\/|application\/pdf$)/.test(tipoConteudo) && !req.query.baixar;
+      return reply
+        .header('Content-Type', tipoConteudo)
+        .header('Cache-Control', 'private, max-age=31536000, immutable')
+        .header('X-Content-Type-Options', 'nosniff')
+        .header('Content-Security-Policy', "sandbox; default-src 'none'")
+        .header('Content-Disposition', `${abreNaTela ? 'inline' : 'attachment'}; filename="${nome}"`)
+        .send(corpo);
+    },
+  );
 
   // Resumo de TODOS os clientes: a lista da aba. Sem os arquivos (são pesados), só as contagens e os editores.
   app.get('/api/gc/social/resumo', autenticado, async (req) => {
@@ -2541,17 +2634,18 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
 
   // Posts avulsos do cliente (os mais recentes): o que foi agendado/publicado pelo botão "Postar avulso".
   app.get<{ Params: { id: string } }>('/api/gc/clientes/:id/social/avulsos', autenticado, async (req) => {
-    return query(`${SELECT_PRODUCAO} WHERE d.gc_cliente_id = $1 AND d.avulso ORDER BY d.created_at DESC LIMIT 40`, [req.params.id]);
+    return (await query<CardComAnexosLeves>(`${SELECT_PRODUCAO} WHERE d.gc_cliente_id = $1 AND d.avulso ORDER BY d.created_at DESC LIMIT 40`, [req.params.id])).map(comLinks);
   });
 
   app.get<{ Params: { id: string } }>('/api/gc/clientes/:id/social', autenticado, async (req) => {
-    const materiais = await query(
-      `SELECT m.id, m.tipo, m.titulo, m.url, m.anexo, m.created_at, p.name AS autor_nome
+    // O arquivo do material vai por link (ver /api/public/social-arquivo), não embutido: são até 5MB cada.
+    const materiais = (await query<{ id: string; anexo: Record<string, unknown> | null }>(
+      `SELECT m.id, m.tipo, m.titulo, m.url, m.anexo - 'dataUrl' AS anexo, m.created_at, p.name AS autor_nome
        FROM gc_social_materiais m LEFT JOIN profiles p ON p.id = m.criado_por
        WHERE m.gc_cliente_id = $1 ORDER BY m.created_at DESC`,
       [req.params.id]
-    );
-    const producao = await query(`${SELECT_PRODUCAO} WHERE d.gc_cliente_id = $1 AND NOT d.avulso ORDER BY d.created_at DESC`, [req.params.id]);
+    )).map((m) => (m.anexo ? { ...m, anexo: { ...m.anexo, dataUrl: linkDaMidia('m', m.id, 'a', 'arquivo') } } : m));
+    const producao = (await query<CardComAnexosLeves>(`${SELECT_PRODUCAO} WHERE d.gc_cliente_id = $1 AND NOT d.avulso ORDER BY d.created_at DESC`, [req.params.id])).map(comLinks);
     const config = await queryOne<{ gestor_trafego_id: string | null; drive_pasta_artes: string }>(
       'SELECT gestor_trafego_id, drive_pasta_artes FROM gc_clientes WHERE id = $1', [req.params.id]
     );
@@ -2610,7 +2704,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
     );
     const carimbos = carimbosDaEtapa(status);
     if (carimbos.length) await query(`UPDATE gc_social_producao SET ${carimbos.join(', ')} WHERE id = $1`, [criado!.id]);
-    return reply.status(201).send(await queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [criado!.id]));
+    return reply.status(201).send(await cardPorId(criado!.id));
   });
 
   app.patch<{ Params: { id: string }; Body: Record<string, unknown> }>('/api/gc/social/producao/:id', autenticado, async (req, reply) => {
@@ -2641,7 +2735,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
       void avisarMudanca(req.params.id, novaEtapa, sub);
       if (novaEtapa === 'aprovado' || novaEtapa === 'trafego') void aoAprovar(req.params.id);
     }
-    return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [req.params.id]);
+    return cardPorId(req.params.id);
   });
 
   app.delete<{ Params: { id: string } }>('/api/gc/social/producao/:id', autenticado, async (req, reply) => {
@@ -2705,7 +2799,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
       throw Object.assign(new Error(/gc_social_agendamentos_ativo/.test(err.message)
         ? 'Esse post está sendo publicado agora. Espere terminar.' : err.message), { statusCode: 409 });
     });
-    return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [req.params.id]);
+    return cardPorId(req.params.id);
   });
 
   // DELETE /api/gc/social/agendamentos/:id — cancela um agendamento que ainda não saiu.
@@ -2716,7 +2810,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
       [req.params.id]
     );
     if (!r) return reply.status(409).send({ message: 'Esse agendamento já foi publicado ou está publicando' });
-    return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [r.gc_producao_id]);
+    return cardPorId(r.gc_producao_id);
   });
 
   // GET /api/public/social-midia/:token/:arquivo — a mídia que a Meta baixa pra publicar. Sem login: o
@@ -2756,7 +2850,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
         await query('DELETE FROM gc_social_videos WHERE id = $1', [id]);
         return reply.status(404).send({ message: 'Demanda com 30 anexos' });
       }
-      return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [req.params.id]);
+      return cardPorId(req.params.id);
     }
   );
 
@@ -2795,7 +2889,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
         [req.params.id, req.params.anexo, dataUrl]
       );
       if (!r) return reply.status(404).send({ message: 'Demanda não encontrada' });
-      return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [req.params.id]);
+      return cardPorId(req.params.id);
     }
   );
 
@@ -2819,7 +2913,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
         [req.params.id, JSON.stringify([anexo])]
       );
       if (!r) return reply.status(404).send({ message: 'Demanda não encontrada ou com 30 anexos' });
-      return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [req.params.id]);
+      return cardPorId(req.params.id);
     }
   );
 
@@ -2840,7 +2934,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
         [req.params.id, req.params.anexo, papel]
       );
       if (!r) return reply.status(404).send({ message: 'Demanda não encontrada' });
-      return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [req.params.id]);
+      return cardPorId(req.params.id);
     }
   );
 
@@ -2857,7 +2951,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
       );
       if (!r) return reply.status(404).send({ message: 'Demanda não encontrada' });
       await query('DELETE FROM gc_social_videos WHERE id::text = $1 AND gc_producao_id = $2', [req.params.anexo, req.params.id]).catch(() => undefined);
-      return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [req.params.id]);
+      return cardPorId(req.params.id);
     }
   );
 
@@ -3002,7 +3096,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
     if (!texto) return reply.status(400).send({ message: 'Escreva o comentário' });
     const nome = (await queryOne<{ name: string }>('SELECT name FROM profiles WHERE id = $1', [sub]))?.name ?? '';
     await registrarEventoArte(req.params.id, 'comentario', texto, { id: sub, nome });
-    return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [req.params.id]);
+    return cardPorId(req.params.id);
   });
 
   // PUT /api/gc/social/producao/:id/anuncios — { ad_ids }: os anúncios da Meta que usam esta arte (pro desempenho).
@@ -3010,7 +3104,7 @@ export async function gestaoClientesRoutes(app: FastifyInstance) {
     const ids = [...new Set((req.body?.ad_ids ?? []).map(String).filter((x) => /^\d{3,30}$/.test(x)))].slice(0, 30);
     const r = await queryOne('UPDATE gc_social_producao SET ad_ids = $2, updated_at = NOW() WHERE id = $1 RETURNING id', [req.params.id, ids]);
     if (!r) return reply.status(404).send({ message: 'Demanda não encontrada' });
-    return queryOne(`${SELECT_PRODUCAO} WHERE d.id = $1`, [req.params.id]);
+    return cardPorId(req.params.id);
   });
 
   // GET /api/gc/clientes/:id/social/anuncios — anúncios da conta nos últimos 90 dias, pra ligar a arte ao anúncio.

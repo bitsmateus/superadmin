@@ -1,4 +1,4 @@
-import { api } from '@/services/api'
+import { api, BASE_URL } from '@/services/api'
 
 /**
  * Módulo "Clientes NX Digital" — conversa com /api/gc/* (ver server/src/routes/gestaoClientes.ts).
@@ -199,12 +199,28 @@ export interface GcSocialResumo {
 
 /** Anexo de um card: 'final' é a arte pronta (vai pro cliente, PDF, tráfego e postagem); sem papel = final. */
 export interface GcSocialAnexo {
+  /**
+   * O arquivo: link da API (o que o servidor manda nas listas, ver comLinks em routes/gestaoClientes.ts) ou
+   * data URL (só logo depois de ler o arquivo no navegador). Serve de src e de download dos dois jeitos.
+   */
   id: string; name: string; type: string; size: number; dataUrl: string; papel?: 'final' | 'referencia'
+  /** Imagem reduzida (~480px) pro quadro e listas; vazio quando não é imagem. */
+  miniatura?: string
   /** Vídeo guardado à parte no servidor (dataUrl vem vazio). */
   videoId?: string
-  /** Capa do Reels (imagem, data URL). */
+  /** Capa do Reels (link ou data URL). */
   capa?: string
 }
+
+/** Link relativo da API (/api/...) vira endereço completo; data URL e vazio ficam como estão. */
+const naApi = (u: string | undefined) => (u && u.startsWith('/api/') ? `${BASE_URL}${u}` : u ?? '')
+
+function comEnderecoDaApi<T extends { anexos?: GcSocialAnexo[] } | null | undefined>(card: T): T {
+  if (!card?.anexos) return card
+  return { ...card, anexos: card.anexos.map((a) => ({ ...a, dataUrl: naApi(a.dataUrl), miniatura: naApi(a.miniatura), capa: naApi(a.capa) })) }
+}
+/** Mesma coisa numa Promise de card (as rotas que devolvem o card atualizado). */
+const card = (p: Promise<GcSocialProducao>) => p.then(comEnderecoDaApi)
 
 export interface GcSocialEvento {
   id: string
@@ -1177,7 +1193,12 @@ export const gestaoClientes = {
 
   // Social media
   socialResumo: () => api.get<GcSocialResumo[]>('/api/gc/social/resumo'),
-  social: (clienteId: string) => api.get<GcSocialDoCliente>(`/api/gc/clientes/${clienteId}/social`),
+  social: (clienteId: string) =>
+    api.get<GcSocialDoCliente>(`/api/gc/clientes/${clienteId}/social`).then((d) => ({
+      ...d,
+      producao: d.producao.map(comEnderecoDaApi),
+      materiais: d.materiais.map((m) => (m.anexo ? { ...m, anexo: { ...m.anexo, dataUrl: naApi(m.anexo.dataUrl) } } : m)),
+    })),
   configSocial: (clienteId: string, dados: { gestor_trafego_id?: string | null; drive_pasta_artes?: string }) =>
     api.put<{ gestor_trafego_id: string | null; drive_pasta_artes: string }>(`/api/gc/clientes/${clienteId}/social/config`, dados),
   /** Manda as artes pro cliente aprovar no portal. Devolve o token do link do portal. */
@@ -1185,12 +1206,12 @@ export const gestaoClientes = {
     api.post<{ enviadas: number; token: string }>(`/api/gc/clientes/${clienteId}/social/enviar-aprovacao`, { ids }),
   linkDeAprovacao: (clienteId: string) => api.get<{ token: string }>(`/api/gc/clientes/${clienteId}/social/link-aprovacao`),
   vistoNoTrafego: (id: string) => api.post(`/api/gc/social/producao/${id}/visto-trafego`, {}),
-  comentarNaArte: (id: string, texto: string) => api.post<GcSocialProducao>(`/api/gc/social/producao/${id}/comentario`, { texto }),
-  ligarAnuncios: (id: string, adIds: string[]) => api.put<GcSocialProducao>(`/api/gc/social/producao/${id}/anuncios`, { ad_ids: adIds }),
+  comentarNaArte: (id: string, texto: string) => card(api.post<GcSocialProducao>(`/api/gc/social/producao/${id}/comentario`, { texto })),
+  ligarAnuncios: (id: string, adIds: string[]) => card(api.put<GcSocialProducao>(`/api/gc/social/producao/${id}/anuncios`, { ad_ids: adIds })),
   anunciosParaArte: (clienteId: string) => api.get<GcSocialAnuncio[]>(`/api/gc/clientes/${clienteId}/social/anuncios`),
   desempenhoDasArtes: (clienteId: string) => api.get<GcSocialDesempenho[]>(`/api/gc/clientes/${clienteId}/social/desempenho`),
   papelDoAnexo: (id: string, anexoId: string, papel: 'final' | 'referencia') =>
-    api.patch<GcSocialProducao>(`/api/gc/social/producao/${id}/anexos/${anexoId}`, { papel }),
+    card(api.patch<GcSocialProducao>(`/api/gc/social/producao/${id}/anexos/${anexoId}`, { papel })),
   enviarArteProDrive: (id: string) => api.post<{ link: string; enviados: number }>(`/api/gc/social/producao/${id}/drive`, {}),
   // IA do fluxo das artes
   iaPedidoDaArte: (clienteId: string, ideia: string) =>
@@ -1213,36 +1234,36 @@ export const gestaoClientes = {
     titulo: string; descricao?: string; status?: GcSocialStatus; editor_id?: string | null; prazo?: string | null; mes?: string
     /** Post avulso: só pra publicar, fora do quadro de produção. */
     avulso?: boolean
-  }) => api.post<GcSocialProducao>(`/api/gc/clientes/${clienteId}/social/producao`, dados),
-  postsAvulsos: (clienteId: string) => api.get<GcSocialProducao[]>(`/api/gc/clientes/${clienteId}/social/avulsos`),
+  }) => card(api.post<GcSocialProducao>(`/api/gc/clientes/${clienteId}/social/producao`, dados)),
+  postsAvulsos: (clienteId: string) => api.get<GcSocialProducao[]>(`/api/gc/clientes/${clienteId}/social/avulsos`).then((l) => l.map(comEnderecoDaApi)),
   atualizarSocialProducao: (id: string, dados: Partial<{
     titulo: string; descricao: string; status: GcSocialStatus; editor_id: string | null; prazo: string | null; mes: string
-  }>) => api.patch<GcSocialProducao>(`/api/gc/social/producao/${id}`, dados),
+  }>) => card(api.patch<GcSocialProducao>(`/api/gc/social/producao/${id}`, dados)),
   excluirSocialProducao: (id: string) => api.delete(`/api/gc/social/producao/${id}`),
   /** Agenda (ou reagenda) a postagem do card. base_url é o endereço da API, de onde a Meta baixa a mídia. */
   agendarPostagem: (id: string, dados: { redes: GcRedeSocial[]; formato: string; legenda: string; agendado_para: string }) =>
-    api.post<GcSocialProducao>(`/api/gc/social/producao/${id}/agendar`, {
+    card(api.post<GcSocialProducao>(`/api/gc/social/producao/${id}/agendar`, {
       ...dados,
       base_url: (import.meta.env.VITE_API_URL as string | undefined) || window.location.origin,
-    }),
-  cancelarAgendamento: (id: string) => api.delete<GcSocialProducao>(`/api/gc/social/agendamentos/${id}`),
+    })),
+  cancelarAgendamento: (id: string) => card(api.delete<GcSocialProducao>(`/api/gc/social/agendamentos/${id}`)),
   /** PDF de apresentação das artes (capa + uma página por imagem). */
   pdfDoSocial: (clienteId: string, dados: { periodo: string; itens: { id: string; titulo: string; texto: string }[]; marcar_enviado?: boolean }) =>
     api.postForBlob(`/api/gc/clientes/${clienteId}/social/pdf`, dados),
   anexarNaProducao: (id: string, anexo: { name: string; type: string; size: number; dataUrl: string; papel?: 'final' | 'referencia' }) =>
-    api.post<GcSocialProducao>(`/api/gc/social/producao/${id}/anexos`, anexo),
+    card(api.post<GcSocialProducao>(`/api/gc/social/producao/${id}/anexos`, anexo)),
   /** Vídeo (Reels) até 100MB: vai cru, não em base64. */
   anexarVideo: (id: string, arquivo: File, papel: 'final' | 'referencia' = 'final') =>
-    api.postRaw<GcSocialProducao>(
+    card(api.postRaw<GcSocialProducao>(
       `/api/gc/social/producao/${id}/video?nome=${encodeURIComponent(arquivo.name)}&papel=${papel}`,
       arquivo,
       arquivo.type || 'video/mp4',
-    ),
+    )),
   baixarVideo: (videoId: string) => api.getBlob(`/api/gc/social/video/${videoId}`),
   definirCapaDoAnexo: (id: string, anexoId: string, dataUrl: string) =>
-    api.post<GcSocialProducao>(`/api/gc/social/producao/${id}/anexos/${anexoId}/capa`, { dataUrl }),
+    card(api.post<GcSocialProducao>(`/api/gc/social/producao/${id}/anexos/${anexoId}/capa`, { dataUrl })),
   removerAnexoDaProducao: (id: string, anexoId: string) =>
-    api.delete<GcSocialProducao>(`/api/gc/social/producao/${id}/anexos/${anexoId}`),
+    card(api.delete<GcSocialProducao>(`/api/gc/social/producao/${id}/anexos/${anexoId}`)),
 
   // Kanban de demandas
   demandasColunas: () => api.get<GcDemandaColuna[]>('/api/gc/demandas/colunas'),

@@ -14,7 +14,7 @@ import { useTeamProfiles } from '@/hooks/useTeamProfiles'
 import { useKanbanSensors } from '@/hooks/useKanbanSensors'
 import { gestaoClientes, type GcSocialMaterial, type GcSocialProducao, type GcSocialStatus } from '@/services/gestaoClientes'
 import {
-  ETAPAS_ARTE, MAX_BYTES, anexarMidia, baixarArtesDoCard, baixarZipDasArtes, capaDoCard, midiasFinais, copiar, enderecoDoPortal, imagensFinais, lerArquivo, mesDeHoje, nomeDoMes, opcoesDeMes, somarMes,
+  ETAPAS_ARTE, MAX_BYTES, miniaturaDe, urlParaBaixar, anexarMidia, baixarArtesDoCard, baixarZipDasArtes, capaDoCard, midiasFinais, copiar, enderecoDoPortal, imagensFinais, lerArquivo, mesDeHoje, nomeDoMes, opcoesDeMes, somarMes,
 } from '@/lib/socialArtes'
 import { cn } from '@/lib/utils'
 import { DetalheDaArte } from './social/DetalheDaArte'
@@ -421,7 +421,7 @@ function ModalPdfArtes({ aberto, onFechar, clienteId, demandas, periodo, onMudou
                     aria-label={`Incluir ${d.titulo}`}
                   />
                   <div className="flex shrink-0 gap-1">
-                    {imagens.slice(0, 3).map((a) => <img key={a.id} src={a.dataUrl} alt="" className="h-16 w-14 rounded-md object-cover" />)}
+                    {imagens.slice(0, 3).map((a) => <img key={a.id} src={miniaturaDe(a)} alt="" className="h-16 w-14 rounded-md object-cover" />)}
                     {imagens.length > 3 && <span className="flex h-16 w-8 items-center justify-center text-xs text-foreground/45">+{imagens.length - 3}</span>}
                   </div>
                   <div className="min-w-0 flex-1 space-y-1.5">
@@ -600,7 +600,7 @@ function ModalEnviarAprovacao({ aberto, onFechar, clienteId, demandas, onMudou }
                         onChange={() => setMarcados((x) => { const n = new Set(x); if (n.has(d.id)) n.delete(d.id); else n.add(d.id); return n })}
                         className="h-4 w-4 shrink-0 accent-[#4F8EF7]"
                       />
-                      <img src={imagensFinais(d)[0].dataUrl} alt="" className="h-14 w-12 shrink-0 rounded-md object-cover" />
+                      <img src={miniaturaDe(imagensFinais(d)[0])} alt="" className="h-14 w-12 shrink-0 rounded-md object-cover" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-foreground">{d.titulo}</span>
                         <span className="flex flex-wrap items-center gap-2 text-[11px] text-foreground/50">
@@ -1099,7 +1099,7 @@ export function SocialDoCliente({ clienteId }: { clienteId: string }) {
                     <img src={m.anexo.dataUrl} alt={m.titulo} className="h-28 w-full object-cover" />
                   </button>
                 ) : (
-                  <a href={m.anexo?.dataUrl} download={m.anexo?.name} className="flex h-28 w-full items-center justify-center bg-elevate/[0.03] text-foreground/40" title="Baixar">
+                  <a href={urlParaBaixar(m.anexo?.dataUrl ?? '')} download={m.anexo?.name} className="flex h-28 w-full items-center justify-center bg-elevate/[0.03] text-foreground/40" title="Baixar">
                     <FileText className="h-8 w-8" />
                   </a>
                 )}

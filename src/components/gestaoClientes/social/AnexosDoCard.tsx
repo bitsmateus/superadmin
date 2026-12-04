@@ -3,7 +3,7 @@ import { ArrowLeftRight, FileText, Film, ImagePlus, Paperclip, Plus, Sparkles, X
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { gestaoClientes, type GcSocialAnexo, type GcSocialProducao } from '@/services/gestaoClientes'
-import { anexarMidia, ehFinal } from '@/lib/socialArtes'
+import { anexarMidia, ehFinal, miniaturaDe, urlParaBaixar } from '@/lib/socialArtes'
 import { CapaDoReels } from './CapaDoReels'
 import { cn } from '@/lib/utils'
 
@@ -140,7 +140,7 @@ export function AnexosDoCard({ demanda, papel, onMudou, colarAqui }: {
             <div key={a.id} className="group relative overflow-hidden rounded-lg border border-line bg-surface">
               {a.type.startsWith('image/') ? (
                 <button type="button" onClick={() => setAmpliada(a.dataUrl)} className="block w-full" title={a.name}>
-                  <img src={a.dataUrl} alt={a.name} className={cn('w-full object-cover', final ? 'h-36' : 'h-20')} />
+                  <img src={miniaturaDe(a)} alt={a.name} loading="lazy" className={cn('w-full object-cover', final ? 'h-36' : 'h-20')} />
                 </button>
               ) : a.type.startsWith('video/') && a.videoId ? (
                 <button type="button" onClick={() => setCapaDe(a)} className="relative block w-full bg-black" title="Ver o vídeo e escolher a capa do Reels">
@@ -150,7 +150,7 @@ export function AnexosDoCard({ demanda, papel, onMudou, colarAqui }: {
               ) : a.type.startsWith('video/') ? (
                 <video src={a.dataUrl} className={cn('w-full bg-black object-cover', final ? 'h-36' : 'h-20')} muted controls={final} />
               ) : (
-                <a href={a.dataUrl} download={a.name} title={`Baixar ${a.name}`} className="flex h-20 w-full flex-col items-center justify-center gap-1 bg-elevate/[0.03] px-2 text-foreground/45">
+                <a href={urlParaBaixar(a.dataUrl)} download={a.name} title={`Baixar ${a.name}`} className="flex h-20 w-full flex-col items-center justify-center gap-1 bg-elevate/[0.03] px-2 text-foreground/45">
                   <FileText className="h-6 w-6" />
                   <span className="w-full truncate text-center text-[10px]">{a.name}</span>
                 </a>

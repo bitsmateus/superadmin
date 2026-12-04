@@ -8,6 +8,7 @@ import {
 } from '@/api/mercadoNunes'
 import { urlDoMascote } from '@/api/mercadoNunesTabloide'
 import { EscolherMascote } from '@/components/tabloide/EscolherMascote'
+import { PosicaoPreco } from '@/components/tabloide/PosicaoPreco'
 
 /**
  * Gerador de cartazes de oferta A4 do Mercado Nunes (/mercadonunes) — página pública, sem login e
@@ -99,6 +100,9 @@ export interface Cartaz {
   /** Centro do mascote em % da arte; -1/vazio = automático pelo lado. */
   mascoteX?: number
   mascoteY?: number
+  /** Deslocamento do preço a partir do lugar normal, em pixels da folha. 0/vazio = no lugar. */
+  precoX?: number
+  precoY?: number
 }
 
 export const CARTAZ_PADRAO: Cartaz = {
@@ -460,9 +464,12 @@ export function CartazA4({ dados }: { dados: Cartaz }) {
           <div
             style={{
               position: 'relative',
+              zIndex: 2,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              // Só desloca o desenho (preço + bolinha); o resto da folha não sai do lugar.
+              transform: `translate(${dados.precoX ?? 0}px, ${dados.precoY ?? 0}px)`,
             }}
           >
             {dados.mostrarBolinhaPreco && (
@@ -840,7 +847,7 @@ export function MercadoNunesPage() {
           <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: '#2A2622', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {l.nome}
           </span>
-          <button type="button" className="mn-botao-mini" onClick={() => setCartaz((c) => ({ ...c, ...(l.patch as Partial<Cartaz>) }))} style={botaoMini}>
+          <button type="button" className="mn-botao-mini" onClick={() => setCartaz((c) => ({ ...c, precoX: 0, precoY: 0, ...(l.patch as Partial<Cartaz>) }))} style={botaoMini}>
             Aplicar
           </button>
           <button
@@ -1211,6 +1218,10 @@ export function MercadoNunesPage() {
               onChange={(v) => set('mostrarBolinhaPreco', v)}
               label="Fundo amarelo (bolinha) atrás do preço"
             />
+          </Card>
+
+          <Card titulo="Posição do preço" dica="Mova o preço para os lados, para cima ou para baixo.">
+            <PosicaoPreco valor={cartaz} onMuda={(v) => setCartaz((c) => ({ ...c, ...v }))} />
           </Card>
 
           <Card titulo="Mascote" dica="Suba o PNG já sem fundo uma vez; ele fica guardado pra plaquinhas e tabloides.">

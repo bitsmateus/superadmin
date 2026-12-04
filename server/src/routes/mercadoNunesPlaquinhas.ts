@@ -16,6 +16,7 @@ const CAMPOS_CARTAZ = new Set([
   'mostrarLogo', 'logoEsquerda', 'mostrarBolinhaPreco', 'minUnidades', 'mostrarPrecoAvulsoCaixa', 'precoAvulso',
   'caixaQtd', 'caixaPreco', 'precoLitro', 'precoQuilo', 'temaId', 'fonte', 'ajusteNome', 'ajusteSubtitulo',
   'ajusteFaixa', 'ajustePreco', 'ajustePeso', 'mascoteId', 'mascoteLado', 'mascoteTamanho', 'mascoteX', 'mascoteY',
+  'precoX', 'precoY',
 ]);
 
 function limpar(patch: unknown): Record<string, unknown> {

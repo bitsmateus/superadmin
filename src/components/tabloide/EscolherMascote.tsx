@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { toast } from 'sonner'
 import { tabloideApi, urlDoMascote, type Mascote } from '@/api/mercadoNunesTabloide'
+import { SetasPosicao } from '@/components/tabloide/SetasPosicao'
 
 /**
  * Escolher o mascote do Nunes (ou nenhum), o lado e o tamanho — usado no tabloide e nas plaquinhas.
@@ -78,6 +79,7 @@ export function EscolherMascote({
   const x = livre ? (valor.mascoteX as number) : lado === 'esquerda' ? 14 : 86
   const y = livre ? (valor.mascoteY as number) : 80
   const posicionar = (nx: number, ny: number) => onMuda({ ...valor, mascoteX: Math.round(nx), mascoteY: Math.round(ny) })
+  const prender = (v: number) => Math.max(0, Math.min(100, v))
   const PRESETS: { rotulo: string; x: number; y: number }[] = [
     { rotulo: '↖ Cima esq.', x: 14, y: 16 },
     { rotulo: '↗ Cima dir.', x: 86, y: 16 },
@@ -236,6 +238,7 @@ export function EscolherMascote({
                 </button>
               )}
             </div>
+            <SetasPosicao nome="o mascote" onMover={(dx, dy) => posicionar(prender(x + dx * 2), prender(y + dy * 2))} />
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: '#5B534D' }}>
               <span style={{ width: 78 }}>Horizontal</span>
               <input type="range" min={0} max={100} step={1} value={x} onChange={(e) => posicionar(Number(e.target.value), y)} style={{ flex: 1, accentColor: '#C1503F' }} />

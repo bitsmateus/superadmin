@@ -2,6 +2,7 @@ import * as React from 'react'
 import { toast } from 'sonner'
 import { api } from '@/services/api'
 import { EscolherMascote } from '@/components/tabloide/EscolherMascote'
+import { PosicaoPreco } from '@/components/tabloide/PosicaoPreco'
 import {
   A4_H,
   A4_W,
@@ -844,6 +845,10 @@ function Visualizador({
               ))}
             </select>
           </Campo>
+          <div style={subcartao}>
+            <div style={subtitulo}>Posição do preço</div>
+            <PosicaoPreco valor={c} onMuda={(v) => setC((x) => ({ ...x, ...v }))} />
+          </div>
           <div style={subcartao}>
             <div style={subtitulo}>Mascote</div>
             <EscolherMascote valor={c} onMuda={(v) => setC((x) => ({ ...x, ...v }))} />

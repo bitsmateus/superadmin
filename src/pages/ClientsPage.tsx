@@ -37,6 +37,13 @@ import { db } from '@/services/db'
 import { canSeeFinancials, canDeleteClient } from '@/services/supabase'
 import { matchTenantsToClients } from '@/services/tenantImport'
 import { downloadCsv } from '@/lib/csv'
+import {
+  GRUPOS_CONFIG,
+  atendeFiltroConfig,
+  contarPorTag,
+  tagsDoCliente,
+  type TagConfig,
+} from '@/lib/filtroConfigCliente'
 import { asText, initials, normalizeText } from '@/lib/utils'
 import { daysSince, timeAgo } from '@/lib/time'
 import type { PipelineStage } from '@/types/client'
@@ -71,6 +78,13 @@ export function ClientsPage() {
   const [stageFilter, setStageFilter] = React.useState<PipelineStage | 'all'>(
     useSupportViewValue<PipelineStage | 'all'>('stageFilter', 'all'),
   )
+  const [configFilter, setConfigFilter] = React.useState<ReadonlySet<TagConfig>>(() => new Set())
+  const toggleConfig = (tag: TagConfig) =>
+    setConfigFilter((atual) => {
+      const next = new Set(atual)
+      if (!next.delete(tag)) next.add(tag)
+      return next
+    })
   const [openNew, setOpenNew] = React.useState(false)
   const [openClientId, setOpenClientId] = React.useState<string | null>(null)
 
@@ -93,7 +107,13 @@ export function ClientsPage() {
     return result.newCount + result.suggestCount
   }, [allTenants, clients])
 
-  const filtered = React.useMemo(() => {
+  const tagsPorCliente = React.useMemo(
+    () => new Map(clients.map((c) => [c.id, tagsDoCliente(c)])),
+    [clients],
+  )
+
+  // Etapa + busca; o filtro de configuração entra depois pra contagem de cada opção sair daqui.
+  const porEtapaEBusca = React.useMemo(() => {
     // Busca insensível a acento e maiúsculas ("João" == "joao").
     const q = normalizeText(search)
     return clients.filter((c) => {
@@ -114,6 +134,17 @@ export function ClientsPage() {
       return blob.includes(q)
     })
   }, [clients, search, stageFilter])
+
+  const filtered = React.useMemo(
+    () => porEtapaEBusca.filter((c) => atendeFiltroConfig(tagsPorCliente.get(c.id)!, configFilter)),
+    [porEtapaEBusca, tagsPorCliente, configFilter],
+  )
+
+  const configCounts = React.useMemo(
+    () => contarPorTag(porEtapaEBusca.map((c) => tagsPorCliente.get(c.id)!), configFilter),
+    [porEtapaEBusca, tagsPorCliente, configFilter],
+  )
+  const semConfig = porEtapaEBusca.filter((c) => tagsPorCliente.get(c.id)!.size === 0).length
 
   const onExportExcel = () => {
     if (filtered.length === 0) {
@@ -211,6 +242,40 @@ export function ClientsPage() {
                 onClick={() => setStageFilter(s)}
               />
             ))}
+          </div>
+        </div>
+
+        <div className="mb-4 space-y-2 rounded-xl border border-line bg-surface px-4 py-3">
+          {GRUPOS_CONFIG.map((g) => (
+            <div key={g.grupo} className="flex flex-wrap items-center gap-1.5">
+              <span className="w-20 shrink-0 text-[11px] text-foreground/40">{g.label}</span>
+              {g.opcoes.map((o) => (
+                <StageChip
+                  key={o.tag}
+                  active={configFilter.has(o.tag)}
+                  onClick={() => toggleConfig(o.tag)}
+                  label={`${o.label} · ${configCounts.get(o.tag) ?? 0}`}
+                />
+              ))}
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[11px] text-foreground/45">
+            <span>
+              Com base na configuração do briefing
+              {semConfig > 0 && ` · ${semConfig} sem nada marcado`}
+            </span>
+            {configFilter.size > 0 && (
+              <span className="flex items-center gap-2">
+                <span className="text-foreground/70">{filtered.length} cliente(s) no filtro</span>
+                <button
+                  type="button"
+                  onClick={() => setConfigFilter(new Set())}
+                  className="font-medium text-accent hover:underline"
+                >
+                  Limpar
+                </button>
+              </span>
+            )}
           </div>
         </div>
 
@@ -449,10 +514,11 @@ function StageChip({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
         'rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
         active
-          ? 'bg-elevate/[0.08] text-foreground ring-1 ring-line'
+          ? 'bg-accent/15 text-accent ring-1 ring-accent/30'
           : 'text-foreground/55 hover:bg-elevate/[0.04] hover:text-foreground',
       )}
     >

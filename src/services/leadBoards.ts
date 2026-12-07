@@ -367,6 +367,8 @@ function exigenciaDaMudanca(atual: LeadParaRegra | null, patch: Partial<LeadRow>
 /** O quadro fica depois de "Primeiro contato" na aba dele (ordem dos quadros)? Só no Comercial, fora Vendas/Contrato. */
 function depoisDoPrimeiroContato(quadro: LeadBoard): boolean {
   if (quadro.isVendas || quadro.isContrato) return false
+  // "Leads Frios" é um Primeiro contato à parte: entra nele sem pedir a origem.
+  if (/^leadsfrio|^leadfrio/.test(normalizaNomeDoQuadro(quadro.name))) return false
   if (leadPagesService.getAll().find((p) => p.id === quadro.page)?.section !== 'comercial') return false
   const primeiro = boards
     .filter((b) => b.page === quadro.page && /^primeirocontato/.test(normalizaNomeDoQuadro(b.name)))

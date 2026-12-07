@@ -50,6 +50,7 @@ export const ORIGENS_DO_LEAD: { valor: string; rotulo: string }[] = [
   { valor: 'bio', rotulo: 'Link na bio do Instagram' },
   { valor: 'site', rotulo: 'Site' },
   { valor: 'indicacao', rotulo: 'Indicação' },
+  { valor: 'lead_frio', rotulo: 'Lead frio' },
   { valor: 'outros', rotulo: 'Outros' },
 ]
 
@@ -61,7 +62,7 @@ export const ROTULOS_ORIGEM: Record<string, string> = {
   site: 'Site', lp_teste: 'Link da bio',
   formulario_organizar: 'Formulário do site', formulario_falar: 'Formulário do site',
   formulario_profissionalizar: 'Formulário do site', formulario_suporte: 'Formulário do site',
-  indicacao: 'Indicação', indique_ganhe: 'Indique e ganhe',
+  indicacao: 'Indicação', indique_ganhe: 'Indique e ganhe', lead_frio: 'Lead frio',
   disparo_em_massa: 'Disparo em massa', whatsapp_direto: 'WhatsApp direto',
 }
 /** "Formulário do site (organizar)" etc.: o rótulo com o detalhe que o código traz. */

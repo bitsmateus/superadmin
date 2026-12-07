@@ -2663,6 +2663,52 @@ END; $$`);
     }
   }
 
+  // Quadro "Leads Frios" no CRM do Luis (crm-arthur), logo abaixo de "Primeiro contato": um Primeiro contato à parte pros
+  // leads frios (entra sem pedir a origem, ver depoisDoPrimeiroContato). Uma vez só, como o de cima.
+  if (!(await pool.query(`SELECT 1 FROM menu_access_migracoes WHERE nome = 'quadro_leads_frios'`)).rowCount) {
+    const norm = (col: string) => `regexp_replace(translate(lower(${col}), 'áàâãéêíóôõúç', 'aaaaeeiooouc'), '[^a-z0-9]', '', 'g')`;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [primeiro] } = await client.query<{ position: number }>(
+        `SELECT lb.position FROM lead_boards lb JOIN lead_pages lp ON lp.id = lb.page
+         WHERE lb.page = 'crm-arthur' AND lp.archived_at IS NULL AND ${norm('lb.name')} LIKE 'primeirocontato%'
+         ORDER BY lb.position LIMIT 1`);
+      if (primeiro) {
+        const { rowCount: jaTem } = await client.query(
+          `SELECT 1 FROM lead_boards WHERE page = 'crm-arthur' AND ${norm('name')} ~ '^leads?frios?'`);
+        if (!jaTem) {
+          await client.query(`UPDATE lead_boards SET position = position + 1 WHERE page = 'crm-arthur' AND position > $1`, [primeiro.position]);
+          await client.query(`INSERT INTO lead_boards (name, color, page, position) VALUES ('Leads Frios', '#64748B', 'crm-arthur', $1)`, [primeiro.position + 1]);
+        }
+        // Etiqueta de Status de mesmo nome (Grupo e Status andam juntos), logo depois da de "Primeiro contato".
+        const { rowCount: jaTemEtiqueta } = await client.query(
+          `SELECT 1 FROM lead_labels WHERE field = 'status' AND page_id = 'crm-arthur' AND ${norm('name')} ~ '^leads?frios?'`);
+        if (!jaTemEtiqueta) {
+          const { rows: [etiquetaPrimeiro] } = await client.query<{ position: number }>(
+            `SELECT position FROM lead_labels WHERE field = 'status' AND page_id = 'crm-arthur' AND ${norm('name')} LIKE 'primeirocontato%'
+             ORDER BY position LIMIT 1`);
+          let pos: number;
+          if (etiquetaPrimeiro) {
+            pos = etiquetaPrimeiro.position + 1;
+            await client.query(`UPDATE lead_labels SET position = position + 1 WHERE field = 'status' AND page_id = 'crm-arthur' AND position >= $1`, [pos]);
+          } else {
+            pos = (await client.query<{ p: number }>(`SELECT COALESCE(MAX(position) + 1, 0) AS p FROM lead_labels WHERE field = 'status' AND page_id = 'crm-arthur'`)).rows[0].p;
+          }
+          await client.query(
+            `INSERT INTO lead_labels (field, name, color, position, page_id) VALUES ('status', 'Leads Frios', '#64748B', $1, 'crm-arthur')`, [pos]);
+        }
+        await client.query(`INSERT INTO menu_access_migracoes (nome) VALUES ('quadro_leads_frios') ON CONFLICT DO NOTHING`);
+      }
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      console.warn('[db] quadro Leads Frios não criado:', (e as Error).message);
+    } finally {
+      client.release();
+    }
+  }
+
   console.log('[db] migrations applied');
 }
 

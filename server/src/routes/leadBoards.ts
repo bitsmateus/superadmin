@@ -310,7 +310,9 @@ async function depoisDoPrimeiroContato(boardId: string): Promise<boolean> {
      JOIN LATERAL (
        SELECT position FROM lead_boards b WHERE b.page = lb.page AND lower(b.name) ~ '^primeiro\\s*contato' ORDER BY position LIMIT 1
      ) pc ON true
-     WHERE lb.id = $1 AND lp.section = 'comercial' AND NOT lb.is_vendas AND NOT lb.is_contrato`,
+     WHERE lb.id = $1 AND lp.section = 'comercial' AND NOT lb.is_vendas AND NOT lb.is_contrato
+       -- "Leads Frios" é um Primeiro contato à parte: entra nele sem pedir a origem.
+       AND NOT lower(lb.name) ~ '^leads?[^a-z]*frios?'`,
     [boardId]
   );
   return !!r?.depois;

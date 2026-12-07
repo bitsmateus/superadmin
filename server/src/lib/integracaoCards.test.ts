@@ -139,7 +139,7 @@ test('normalizarOrigem: códigos do n8n viram as opções da ficha; nada é recu
     ['anuncio_meta', 'meta'], ['meta', 'meta'],
     ['formulario_organizar', 'site'], ['formulario_falar', 'site'], ['formulario_profissionalizar', 'site'],
     ['formulario_suporte', 'site'], ['site', 'site'],
-    ['indique_ganhe', 'indicacao'], ['indicacao', 'indicacao'],
+    ['indique_ganhe', 'indicacao'], ['indicacao', 'indicacao'], ['lead_frio', 'lead_frio'], ['LEAD_FRIO', 'lead_frio'],
     ['disparo_em_massa', 'outros: Disparo em massa'], ['whatsapp_direto', 'outros: WhatsApp direto'], ['outros', 'outros'],
     ['Outros: feira', 'outros: feira'], ['tiktok', 'outros: tiktok'], [3, 'outros'],
     ['', ''], [null, ''], ['   ', ''],

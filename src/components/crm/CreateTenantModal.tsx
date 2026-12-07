@@ -398,7 +398,7 @@ export function CreateTenantModal({
             </div>
             <ul className="space-y-1.5">
               {steps.map((s) => (
-                <li key={s.key} className="flex items-center gap-2.5 text-sm">
+                <li key={s.key} className="flex flex-wrap items-center gap-x-2.5 text-sm">
                   <StepIcon status={s.status} />
                   <span
                     className={cn(
@@ -416,9 +416,13 @@ export function CreateTenantModal({
                   </span>
                   {s.detail && (
                     <span
+                      // O erro vai inteiro numa linha própria: ao lado do nome, ele espremia o
+                      // passo até sair uma letra por linha.
                       className={cn(
-                        'truncate text-[11px]',
-                        s.status === 'error' ? 'text-danger/80' : 'text-foreground/40',
+                        'text-[11px]',
+                        s.status === 'error'
+                          ? 'basis-full break-words pl-[26px] text-danger/80'
+                          : 'min-w-0 max-w-full truncate text-foreground/40',
                       )}
                     >
                       {s.detail}

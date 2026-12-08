@@ -49,6 +49,8 @@ import {
   isTenantActive,
 } from '@/lib/utils'
 import { copyToClipboard } from '@/lib/clipboard'
+import { atualizarTenantComIdentidade, documentoDoCliente, pedidoDeAtualizacaoDoTenant } from '@/lib/dadosDoTenantParaAtualizar'
+import { useClients } from '@/hooks/useClients'
 import type { AppUser } from '@/types'
 
 const userSchema = z.object({
@@ -65,6 +67,7 @@ export function TenantDetailPage() {
   const server = useServerById(serverId)
   const tenantQ = useTenant(serverId, id)
   const tenant = tenantQ.data
+  const clientes = useClients()
   const tenantApiId =
     typeof tenant?.apiId === 'string' ? tenant.apiId : undefined
   const usersQ = useUsers(server, tenantApiId)
@@ -91,9 +94,12 @@ export function TenantDetailPage() {
   const onTenantSubmit = async (values: TenantFormValues) => {
     if (!tenant || !server) return
     try {
-      await updateTenantMut.mutateAsync({
-        server,
-        payload: { id: tenant.id, ...values },
+      // O NX exige o identity (ERR_TENANT_IDENTITY_REQUIRED): vai o atual; vazio lá, o CNPJ/CPF do cliente ou o ID.
+      const cliente = clientes.find((c) => c.tenantServerId === serverId && String(c.tenantId) === String(tenant.id))
+      const pedido = pedidoDeAtualizacaoDoTenant(tenant, { ...values }, { id: tenant.id, documento: documentoDoCliente(cliente) })
+      await atualizarTenantComIdentidade((payload) => updateTenantMut.mutateAsync({ server, payload }), pedido, {
+        identityOriginal: tenant.identity,
+        mensagemDoErro: (e) => extractErrorMessage(e),
       })
       toast.success('Tenant atualizado')
       setEditOpen(false)

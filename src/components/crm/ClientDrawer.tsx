@@ -41,7 +41,7 @@ import { canDeleteClient, canManageTenantStatus } from '@/services/supabase'
 import { db } from '@/services/db'
 import { markSetupItemDone } from '@/lib/setupActions'
 import { tenantsApi } from '@/api/tenants'
-import { dadosDoTenantParaAtualizar } from '@/lib/dadosDoTenantParaAtualizar'
+import { atualizarTenantComIdentidade, documentoDoCliente, pedidoDeAtualizacaoDoTenant } from '@/lib/dadosDoTenantParaAtualizar'
 import { extractErrorMessage } from '@/api/client'
 import { getServerById } from '@/store/authStore'
 import { NEXT_STAGE, PIPELINE_STAGES, PREV_STAGE, STAGE_COLORS } from '@/constants/stageColors'
@@ -188,14 +188,19 @@ export function ClientDrawer({ clientId, onClose, extraHeaderAction, showCrmLead
     const nextStatus = tenantIsActive ? 'inactive' : 'active'
     setTenantStatusBusy(true)
     try {
-      // O NX exige o identity do tenant (e os dados atuais vão junto pra nada ser zerado): ver dadosDoTenantParaAtualizar.
+      // O NX exige o identity do tenant (e os dados atuais vão junto pra nada ser zerado).
       let atual = tenantQ.data ?? (await tenantQ.refetch()).data
       // Se a consulta do tenant não trouxer o identity, pega da lista do servidor (que traz).
       if (!atual?.identity) {
         const daLista = (await tenantsApi.list(server)).find((t) => String(t.id) === String(client.tenantId))
         if (daLista) atual = { ...daLista, ...atual, identity: daLista.identity }
       }
-      await tenantsApi.update(server, { ...dadosDoTenantParaAtualizar(atual), id: client.tenantId, status: nextStatus })
+      // Identidade vazia no NX: vai o CNPJ/CPF do cliente (ou o ID do tenant) — ver pedidoDeAtualizacaoDoTenant.
+      const pedido = pedidoDeAtualizacaoDoTenant(atual, { status: nextStatus }, { id: client.tenantId, documento: documentoDoCliente(client) })
+      await atualizarTenantComIdentidade((p) => tenantsApi.update(server, p), pedido, {
+        identityOriginal: atual?.identity,
+        mensagemDoErro: (e) => extractErrorMessage(e),
+      })
       await tenantQ.refetch()
       db.addLog(
         client.id,

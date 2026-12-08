@@ -11,6 +11,7 @@ import { getServerById } from '@/store/authStore'
 import { useOutsideClose } from '@/hooks/useOutsideClose'
 import { extractErrorMessage } from '@/api/client'
 import { asText, cn } from '@/lib/utils'
+import { dadosDoTenantParaAtualizar } from '@/lib/dadosDoTenantParaAtualizar'
 
 /**
  * Ações de um tenant (abrir o sistema, editar, excluir) — as mesmas da antiga tela de Tenants, agora
@@ -44,7 +45,8 @@ export function useAcoesDoTenant() {
     try {
       await updateMut.mutateAsync({
         server,
-        payload: { id: editing.id, ...values },
+        // O identity do tenant é obrigatório pro NX (ERR_TENANT_IDENTITY_REQUIRED) — vai junto com os dados atuais.
+        payload: { ...dadosDoTenantParaAtualizar(editing), id: editing.id, ...values },
       })
       toast.success('Tenant atualizado')
       setEditing(null)

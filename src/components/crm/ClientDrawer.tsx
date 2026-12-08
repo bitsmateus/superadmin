@@ -41,6 +41,7 @@ import { canDeleteClient, canManageTenantStatus } from '@/services/supabase'
 import { db } from '@/services/db'
 import { markSetupItemDone } from '@/lib/setupActions'
 import { tenantsApi } from '@/api/tenants'
+import { dadosDoTenantParaAtualizar } from '@/lib/dadosDoTenantParaAtualizar'
 import { extractErrorMessage } from '@/api/client'
 import { getServerById } from '@/store/authStore'
 import { NEXT_STAGE, PIPELINE_STAGES, PREV_STAGE, STAGE_COLORS } from '@/constants/stageColors'
@@ -187,7 +188,14 @@ export function ClientDrawer({ clientId, onClose, extraHeaderAction, showCrmLead
     const nextStatus = tenantIsActive ? 'inactive' : 'active'
     setTenantStatusBusy(true)
     try {
-      await tenantsApi.update(server, { id: client.tenantId, status: nextStatus })
+      // O NX exige o identity do tenant (e os dados atuais vão junto pra nada ser zerado): ver dadosDoTenantParaAtualizar.
+      let atual = tenantQ.data ?? (await tenantQ.refetch()).data
+      // Se a consulta do tenant não trouxer o identity, pega da lista do servidor (que traz).
+      if (!atual?.identity) {
+        const daLista = (await tenantsApi.list(server)).find((t) => String(t.id) === String(client.tenantId))
+        if (daLista) atual = { ...daLista, ...atual, identity: daLista.identity }
+      }
+      await tenantsApi.update(server, { ...dadosDoTenantParaAtualizar(atual), id: client.tenantId, status: nextStatus })
       await tenantQ.refetch()
       db.addLog(
         client.id,

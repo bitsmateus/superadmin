@@ -65,6 +65,59 @@ function monthOverlapsRange(month: string, from: string, to: string): boolean {
   return bounds.to >= from && bounds.from <= to
 }
 
+/* ---------- Visual compartilhado da tela (só aparência) ---------- */
+
+/** Cartão padrão da tela: mesmo raio, borda e sombra em todos os blocos. */
+const CARD = 'rounded-2xl border border-line bg-card shadow-sm'
+/** Cabeçalho de tabela: mesma altura, tamanho e cor em todas as tabelas da tela. */
+const THEAD_ROW = 'border-b border-line bg-elevate/[0.025] text-left text-[11px] font-semibold uppercase tracking-wider text-foreground/45'
+/** Linha de total no rodapé das tabelas. */
+const TFOOT_ROW = 'border-t border-line bg-elevate/[0.025] text-sm font-semibold text-foreground'
+/** Verde/âmbar de texto: no tema claro os tons do token ficam claros demais sobre branco. */
+const OK_TEXT = 'text-success [[data-theme=light]_&]:text-emerald-600'
+const WARN_TEXT = 'text-warning [[data-theme=light]_&]:text-amber-600'
+
+/** Seletor dentro da linha da tabela (Fechou, Comissão). */
+const CELL_SELECT = 'h-7 cursor-pointer truncate rounded-md border-0 pl-2 pr-1 text-xs font-medium outline-none ring-1 ring-inset transition-colors focus:ring-accent/50'
+
+type ChipTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+const CHIP_TONE: Record<ChipTone, string> = {
+  success: cn('bg-success/10 ring-success/25 hover:bg-success/15', OK_TEXT),
+  warning: cn('bg-warning/10 ring-warning/30 hover:bg-warning/15', WARN_TEXT),
+  danger: 'bg-danger/10 text-danger ring-danger/25 hover:bg-danger/15 [[data-theme=light]_&]:text-red-600',
+  info: 'bg-accent/10 text-accent ring-accent/25 hover:bg-accent/15',
+  neutral: 'bg-elevate/[0.04] text-foreground/55 ring-line hover:bg-elevate/[0.08]',
+}
+const CHIP_DOT: Record<ChipTone, string> = {
+  success: 'bg-success',
+  warning: 'bg-warning',
+  danger: 'bg-danger',
+  info: 'bg-accent',
+  neutral: 'bg-foreground/30',
+}
+/** Etiqueta de status (Funil, Contrato, Ficha…): um formato só, cor pelo significado. */
+function chipClass(tone: ChipTone): string {
+  return cn(
+    'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium leading-4 ring-1 ring-inset transition-colors lg:py-0.5',
+    CHIP_TONE[tone],
+  )
+}
+function ChipDot({ tone }: { tone: ChipTone }) {
+  return <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', CHIP_DOT[tone])} aria-hidden />
+}
+
+function SectionHeader({ title, hint, right }: { title: string; hint?: string; right?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
+      <div className="flex min-w-0 items-baseline gap-2">
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        {hint && <span className="truncate text-xs text-foreground/45">{hint}</span>}
+      </div>
+      {right}
+    </div>
+  )
+}
+
 export function VendasView({ pageId }: { pageId: string }) {
   const boards = useLeadBoards()
   const board = React.useMemo(
@@ -311,11 +364,12 @@ export function VendasView({ pageId }: { pageId: string }) {
         title="Vendas"
         subtitle={`${validas.length} venda(s) no período`}
         rightSlot={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={() => setTrashOpen(true)} leftIcon={<Trash2 className="h-4 w-4" />}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button variant="ghost" onClick={() => setTrashOpen(true)} leftIcon={<Trash2 className="h-4 w-4" />}>
               Lixeira
             </Button>
             <CommissionTypesButton onClick={() => setCommissionTypesOpen(true)} />
+            <span className="mx-1 hidden h-5 w-px bg-line sm:block" aria-hidden />
             <RegisterCommissionButton onClick={() => setCommissionRegisterOpen(true)} />
             <Button onClick={() => setRegistrarOpen(true)} leftIcon={<Plus className="h-4 w-4" />}>
               Registrar venda
@@ -324,9 +378,9 @@ export function VendasView({ pageId }: { pageId: string }) {
         }
       />
 
-      <div className="px-1 pb-8">
+      <div className="space-y-4 px-4 pb-10 pt-5 lg:px-8">
         {/* Resumo do período — o que importa de cara, antes de entrar na lista linha a linha. */}
-        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <SummaryCard
             icon={<ShoppingBag className="h-4 w-4" />}
             label="Vendas no período"
@@ -353,43 +407,48 @@ export function VendasView({ pageId }: { pageId: string }) {
           />
         </div>
 
-        {/* Período */}
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-card p-3 shadow-sm">
-          <PeriodoTab active={periodo === 'mes_atual'} onClick={() => setPeriodo('mes_atual')}>
-            Mês atual
-          </PeriodoTab>
-          <PeriodoTab active={periodo === 'mes_passado'} onClick={() => setPeriodo('mes_passado')}>
-            Mês passado
-          </PeriodoTab>
-          <PeriodoTab active={periodo === 'personalizado'} onClick={() => setPeriodo('personalizado')}>
-            Personalizado
-          </PeriodoTab>
+        {/* Filtros (período, pessoa, só pendentes) e, logo abaixo, o que falta — um cartão só. */}
+        <div className={CARD}>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+          <div className="inline-flex items-center gap-0.5 rounded-lg bg-elevate/[0.05] p-0.5">
+            <PeriodoTab active={periodo === 'mes_atual'} onClick={() => setPeriodo('mes_atual')}>
+              Mês atual
+            </PeriodoTab>
+            <PeriodoTab active={periodo === 'mes_passado'} onClick={() => setPeriodo('mes_passado')}>
+              Mês passado
+            </PeriodoTab>
+            <PeriodoTab active={periodo === 'personalizado'} onClick={() => setPeriodo('personalizado')}>
+              Personalizado
+            </PeriodoTab>
+          </div>
 
           {periodo === 'personalizado' && (
-            <div className="ml-1 flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <input
                 type="date"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
-                className="h-8 rounded-lg border border-line px-2 text-xs text-foreground/70 outline-none focus:border-accent"
+                className="h-8 rounded-lg border border-line bg-surface px-2 text-xs text-foreground/80 outline-none focus:border-accent"
               />
               <span className="text-xs text-foreground/40">até</span>
               <input
                 type="date"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
-                className="h-8 rounded-lg border border-line px-2 text-xs text-foreground/70 outline-none focus:border-accent"
+                className="h-8 rounded-lg border border-line bg-surface px-2 text-xs text-foreground/80 outline-none focus:border-accent"
               />
             </div>
           )}
+
+          <span className="mx-1 hidden h-5 w-px bg-line sm:block" aria-hidden />
 
           <select
             value={sdrFiltro}
             onChange={(e) => setSdrFiltro(e.target.value)}
             title="Ver só as vendas (e as comissões) de uma pessoa"
             className={cn(
-              'ml-1 h-8 rounded-lg border px-2 text-sm font-medium outline-none transition-colors',
-              sdrFiltro ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line text-foreground/60',
+              'h-8 rounded-lg border pl-2.5 pr-7 text-sm font-medium outline-none transition-colors focus:border-accent',
+              sdrFiltro ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line bg-surface text-foreground/70',
             )}
           >
             <option value="">Todos os SDRs</option>
@@ -399,21 +458,22 @@ export function VendasView({ pageId }: { pageId: string }) {
           <button
             type="button"
             onClick={() => setOnlyPending((v) => !v)}
+            aria-pressed={onlyPending}
             className={cn(
-              'ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ring-1 transition-colors',
+              'ml-auto inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors',
               onlyPending
-                ? 'bg-warning/25 text-warning ring-warning/40'
-                : 'text-foreground/50 ring-transparent hover:bg-elevate/[0.04]',
+                ? cn('border-warning/40 bg-warning/10', WARN_TEXT)
+                : 'border-line text-foreground/60 hover:bg-elevate/[0.04] hover:text-foreground',
             )}
           >
-            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400 ring-1 ring-amber-500" />
+            <span className={cn('h-2 w-2 shrink-0 rounded-full', onlyPending ? 'bg-warning' : 'bg-warning/70')} />
             Só pendentes
           </button>
         </div>
 
         {/* O que falta fechar no período — cada número filtra a lista (ou a comissão) no clique. */}
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-card p-3 shadow-sm">
-          <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-foreground/45">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-foreground/45">
             O que falta
           </span>
           <PendenciaChip
@@ -456,10 +516,11 @@ export function VendasView({ pageId }: { pageId: string }) {
             </button>
           )}
         </div>
+        </div>
 
         {/* Barra de seleção — some quando nada está marcado. */}
         {selectedRows.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-accent/10 px-4 py-3 ring-1 ring-accent/20">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-accent/25 bg-accent/[0.07] px-4 py-3">
             <span className="text-sm font-semibold text-accent">
               {selectedRows.length} selecionado{selectedRows.length === 1 ? '' : 's'}
             </span>
@@ -499,38 +560,50 @@ export function VendasView({ pageId }: { pageId: string }) {
         )}
 
         {/* Lista */}
-        <div className="overflow-hidden rounded-2xl bg-card shadow-sm">
+        <div className={cn(CARD, 'overflow-hidden')}>
+          <SectionHeader
+            title="Vendas do período"
+            hint={periodLabel}
+            right={(
+              <span
+                className="inline-flex items-center gap-1.5 text-xs text-foreground/50"
+                title="Clique na bolinha ao lado do valor para marcar como pago (ou pendente de novo)"
+              >
+                <span className="h-2 w-2 rounded-full bg-warning" /> pagamento pendente
+              </span>
+            )}
+          />
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1020px]">
+            <table className="w-full min-w-[1100px]">
               <thead>
-                <tr className="border-b border-line text-left text-xs font-semibold uppercase tracking-wide text-foreground/50">
-                  <th className="w-10 px-4 py-3">
+                <tr className={THEAD_ROW}>
+                  <th className="w-9 py-2.5 pl-4 pr-1">
                     <input
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleSelectAll}
                       disabled={noPeriodo.length === 0}
                       title="Selecionar todos"
-                      className="h-4 w-4 rounded border-line accent-accent"
+                      className="h-4 w-4 rounded border-line align-middle accent-accent"
                     />
                   </th>
-                  <th className="px-4 py-3">Nome</th>
-                  <th className="w-28 px-4 py-3">SDR</th>
-                  <th className="w-32 px-4 py-3">Fechou</th>
-                  <th className="w-40 px-4 py-3">Comissão</th>
-                  <th className="w-24 px-4 py-3">Funil</th>
-                  <th className="w-28 px-4 py-3">Contrato</th>
-                  <th className="w-24 px-4 py-3">Ficha</th>
-                  <th className="w-48 px-4 py-3 text-right">Valor MRR</th>
-                  <th className="w-56 px-4 py-3 text-right">Valor de implementação</th>
-                  <th className="w-56 px-4 py-3">Observações</th>
-                  <th className="w-10 px-2 py-3" />
+                  <th className="min-w-[160px] px-2.5 py-2.5">Nome</th>
+                  <th className="w-20 px-2.5 py-2.5">SDR</th>
+                  <th className="w-28 px-2.5 py-2.5">Fechou</th>
+                  <th className="w-40 px-2.5 py-2.5">Comissão</th>
+                  <th className="w-20 px-2.5 py-2.5">Funil</th>
+                  <th className="w-32 px-2.5 py-2.5">Contrato</th>
+                  <th className="w-32 px-2.5 py-2.5">Ficha</th>
+                  <th className="w-36 px-2.5 py-2.5 text-right">Valor MRR</th>
+                  <th className="w-36 whitespace-nowrap px-2.5 py-2.5 text-right" title="Valor de implementação">Implementação</th>
+                  <th className="w-44 px-2.5 py-2.5">Observações</th>
+                  <th className="w-8 px-1 py-2.5" />
                 </tr>
               </thead>
               <tbody>
                 {noPeriodo.length === 0 && (
                   <tr>
-                    <td colSpan={12} className="px-4 py-10 text-center text-sm text-foreground/40">
+                    <td colSpan={12} className="px-4 py-12 text-center text-sm text-foreground/40">
                       {onlyPending ? 'Nenhuma venda pendente de pagamento neste período.' : 'Nenhuma venda neste período.'}
                     </td>
                   </tr>
@@ -557,19 +630,19 @@ export function VendasView({ pageId }: { pageId: string }) {
               </tbody>
               {noPeriodo.length > 0 && (
                 <tfoot>
-                  <tr className="border-t-2 border-line bg-elevate/[0.03] text-sm font-semibold text-foreground">
+                  <tr className={TFOOT_ROW}>
                     <td />
-                    <td className="px-4 py-3">Total</td>
-                    <td />
-                    <td />
+                    <td className="px-2.5 py-3">Total</td>
                     <td />
                     <td />
                     <td />
                     <td />
-                    <td className="px-4 py-3 text-right tabular-nums text-success">
+                    <td />
+                    <td />
+                    <td className={cn('whitespace-nowrap py-3 pl-2.5 pr-[18px] text-right tabular-nums', OK_TEXT)}>
                       {formatBRLCents(totalMrr)}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-success">
+                    <td className={cn('whitespace-nowrap py-3 pl-2.5 pr-[18px] text-right tabular-nums', OK_TEXT)}>
                       {formatBRLCents(totalImpl)}
                     </td>
                     <td />
@@ -582,61 +655,74 @@ export function VendasView({ pageId }: { pageId: string }) {
         </div>
 
         {/* Resumo por SDR — mesmo período da lista acima */}
-        <div className="mt-4 overflow-hidden rounded-2xl bg-card shadow-sm">
-          <div className="border-b border-line px-4 py-3 text-xs font-semibold uppercase tracking-wide text-foreground/50">
-            Resumo por SDR
-          </div>
+        <div className={cn(CARD, 'overflow-hidden')}>
+          <SectionHeader title="Resumo por SDR" hint={periodLabel} />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px]">
               <thead>
-                <tr className="border-b border-line text-left text-xs font-semibold uppercase tracking-wide text-foreground/50">
-                  <th className="px-4 py-3">SDR</th>
-                  <th className="w-32 whitespace-nowrap px-4 py-3 text-right">Vendas total</th>
-                  <th className="w-40 whitespace-nowrap px-4 py-3 text-right" title="Vendas com o contrato marcado como Assinado">Vendas assinadas</th>
-                  <th className="w-40 whitespace-nowrap px-4 py-3 text-right">MRR (R$)</th>
-                  <th className="w-48 whitespace-nowrap px-4 py-3 text-right">Implementação (R$)</th>
-                  <th className="w-40 px-4 py-3">Participação</th>
+                <tr className={THEAD_ROW}>
+                  <th className="px-4 py-2.5">SDR</th>
+                  <th className="w-32 whitespace-nowrap px-4 py-2.5 text-right">Vendas total</th>
+                  <th className="w-40 whitespace-nowrap px-4 py-2.5 text-right" title="Vendas com o contrato marcado como Assinado">Vendas assinadas</th>
+                  <th className="w-40 whitespace-nowrap px-4 py-2.5 text-right">MRR (R$)</th>
+                  <th className="w-48 whitespace-nowrap px-4 py-2.5 text-right">Implementação (R$)</th>
+                  <th className="w-48 px-4 py-2.5">Participação</th>
                 </tr>
               </thead>
               <tbody>
-                {resumoPorSdr.map((r) => (
-                  <tr key={r.nome} className="border-b border-line/60 last:border-0 hover:bg-elevate/[0.04]">
-                    <td className="px-4 py-2.5 text-sm font-medium text-foreground">
+                {resumoPorSdr.map((r) => {
+                  // Sem nada no período: continua na lista (pra comparar o time), só que apagada.
+                  const zerado = r.vendas === 0 && r.mrr + r.impl === 0
+                  return (
+                  <tr
+                    key={r.nome}
+                    className={cn(
+                      'border-b border-lineSoft text-sm last:border-0 hover:bg-elevate/[0.03]',
+                      zerado ? 'text-foreground/35' : 'text-foreground',
+                    )}
+                  >
+                    <td className="px-4 py-2.5 font-medium">
                       <div className="flex items-center gap-2.5">
-                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/10 text-[10px] font-semibold text-accent">
+                        <span
+                          className={cn(
+                            'grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold',
+                            zerado ? 'bg-elevate/[0.05] text-foreground/35' : 'bg-accent/10 text-accent',
+                          )}
+                        >
                           {initials(r.nome)}
                         </span>
                         {r.nome}
                       </div>
                     </td>
-                    <td className="px-4 py-2.5 text-right text-sm tabular-nums">{r.vendas}</td>
-                    <td className={cn('px-4 py-2.5 text-right text-sm tabular-nums', r.assinadas > 0 ? 'text-success' : 'text-foreground/40')}>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{r.vendas}</td>
+                    <td className={cn('px-4 py-2.5 text-right tabular-nums', r.assinadas > 0 ? OK_TEXT : zerado ? '' : 'text-foreground/40')}>
                       {r.assinadas}
                     </td>
-                    <td className="px-4 py-2.5 text-right text-sm tabular-nums">{formatBRLCents(r.mrr)}</td>
-                    <td className="px-4 py-2.5 text-right text-sm tabular-nums">{formatBRLCents(r.impl)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{formatBRLCents(r.mrr)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{formatBRLCents(r.impl)}</td>
                     <td className="px-4 py-2.5">
                       <div
-                        className="h-1.5 w-full overflow-hidden rounded-full bg-elevate/[0.08]"
+                        className="h-1.5 w-full overflow-hidden rounded-full bg-elevate/[0.06]"
                         role="img"
                         aria-label={`${Math.round(((r.mrr + r.impl) / maxSdrTotal) * 100)}% do maior total entre os SDRs`}
                       >
                         <div
-                          className="h-full rounded-full bg-accent"
+                          className={cn('h-full rounded-full', zerado ? 'bg-foreground/15' : 'bg-accent')}
                           style={{ width: `${Math.max(2, ((r.mrr + r.impl) / maxSdrTotal) * 100)}%` }}
                         />
                       </div>
                     </td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
               <tfoot>
-                <tr className="border-t-2 border-line bg-elevate/[0.03] text-sm font-semibold text-foreground">
+                <tr className={TFOOT_ROW}>
                   <td className="px-4 py-3">Equipe</td>
                   <td className="px-4 py-3 text-right tabular-nums">{validas.length}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-success">{validas.filter((r) => r.contratoAssinado).length}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-success">{formatBRLCents(totalMrr)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-success">{formatBRLCents(totalImpl)}</td>
+                  <td className={cn('px-4 py-3 text-right tabular-nums', OK_TEXT)}>{validas.filter((r) => r.contratoAssinado).length}</td>
+                  <td className={cn('px-4 py-3 text-right tabular-nums', OK_TEXT)}>{formatBRLCents(totalMrr)}</td>
+                  <td className={cn('px-4 py-3 text-right tabular-nums', OK_TEXT)}>{formatBRLCents(totalImpl)}</td>
                   <td />
                 </tr>
               </tfoot>
@@ -698,17 +784,17 @@ function SummaryCard({
   tone: 'info' | 'success' | 'warning'
 }) {
   const tones = {
-    info: 'bg-accent/10 text-accent ring-accent/20',
-    success: 'bg-success/10 text-success ring-success/20',
-    warning: 'bg-warning/10 text-warning ring-warning/20',
+    info: 'bg-accent/10 text-accent',
+    success: cn('bg-success/10', OK_TEXT),
+    warning: cn('bg-warning/10', WARN_TEXT),
   }
   return (
-    <div className="rounded-2xl border border-line bg-card p-4 shadow-sm">
-      <div className="flex items-center justify-between">
-        <span className="text-xs uppercase tracking-wider text-foreground/45">{label}</span>
-        <span className={cn('grid h-7 w-7 place-items-center rounded-lg ring-1', tones[tone])}>{icon}</span>
+    <div className={cn(CARD, 'flex items-center gap-3.5 px-4 py-4')}>
+      <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-xl', tones[tone])}>{icon}</span>
+      <div className="min-w-0">
+        <div className="truncate text-xs font-medium text-foreground/50">{label}</div>
+        <div className="mt-0.5 truncate text-xl font-semibold tracking-tight tabular-nums text-foreground">{value}</div>
       </div>
-      <div className="mt-3 text-2xl font-semibold tracking-tight tabular-nums text-foreground">{value}</div>
     </div>
   )
 }
@@ -742,18 +828,16 @@ function FichaCell({
           else if (semCliente) onVincular()
           else window.open(`${window.location.origin}/ficha`, '_blank', 'noopener,noreferrer')
         }}
-        className={cn(
-          'rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors lg:px-2 lg:py-0.5',
-          preenchida ? 'bg-success/10 text-success hover:bg-success/15' : 'bg-danger/10 text-danger hover:bg-danger/15',
-        )}
+        className={chipClass(preenchida ? 'success' : 'danger')}
       >
+        <ChipDot tone={preenchida ? 'success' : 'danger'} />
         {preenchida ? 'Preenchida' : ficha.status === 'pendente' ? 'Pendente' : 'Sem cliente'}
       </button>
       <button
         type="button"
         title={semCliente ? 'Vincular a ficha de cadastro' : 'Trocar a ficha de cadastro vinculada'}
         onClick={onVincular}
-        className="grid h-6 w-6 shrink-0 place-items-center rounded text-foreground/35 hover:bg-accent/10 hover:text-accent"
+        className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-foreground/30 transition-colors hover:bg-accent/10 hover:text-accent"
       >
         <Link2 className="h-3.5 w-3.5" />
       </button>
@@ -854,16 +938,24 @@ function PendenciaChip({
       type="button"
       onClick={onClick}
       disabled={vazio}
+      aria-pressed={active}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm ring-1 transition-colors',
+        'inline-flex h-8 items-center gap-2 rounded-full border pl-1 pr-3 text-xs font-medium transition-colors',
         vazio
-          ? 'text-foreground/30 ring-transparent'
+          ? 'border-transparent text-foreground/30'
           : active
-            ? 'bg-warning/25 text-warning ring-warning/40'
-            : 'text-foreground/60 ring-line hover:bg-elevate/[0.04]',
+            ? cn('border-warning/40 bg-warning/10', WARN_TEXT)
+            : 'border-line text-foreground/65 hover:border-warning/40 hover:bg-warning/[0.05]',
       )}
     >
-      <span className="font-semibold tabular-nums">{count}</span>
+      <span
+        className={cn(
+          'grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
+          vazio ? 'bg-elevate/[0.04]' : active ? 'bg-warning/20' : cn('bg-warning/15', WARN_TEXT),
+        )}
+      >
+        {count}
+      </span>
       {label}
     </button>
   )
@@ -882,9 +974,10 @@ function PeriodoTab({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
-        'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-        active ? 'bg-accent/10 text-accent ring-1 ring-accent/20' : 'text-foreground/50 hover:bg-elevate/[0.04]',
+        'h-7 rounded-md px-3 text-sm font-medium transition-colors',
+        active ? 'bg-card text-foreground shadow-sm ring-1 ring-line' : 'text-foreground/55 hover:text-foreground',
       )}
     >
       {children}
@@ -892,9 +985,9 @@ function PeriodoTab({
   )
 }
 
-/** Fundo amarelo = pagamento pendente daquele valor — marcação manual, ninguém calcula isso
+/** Bolinha âmbar = pagamento pendente daquele valor — marcação manual, ninguém calcula isso
  * sozinho. Toda venda nasce pendente (default true no banco); a pessoa desmarca quando confirma
- * o pagamento clicando na bolinha. Sem cor = pago/tudo certo. */
+ * o pagamento clicando na bolinha. Bolinha vazia = pago/tudo certo. */
 function PendenteValueCell({
   value,
   onSave,
@@ -909,22 +1002,31 @@ function PendenteValueCell({
   strikethrough?: boolean
 }) {
   return (
-    <td className={cn('px-1 py-1.5 text-sm tabular-nums', pendente && 'bg-warning/35', strikethrough && 'line-through')}>
-      <div className="flex items-center gap-1.5">
+    <td className={cn('px-2.5 py-2 text-sm tabular-nums', strikethrough && 'line-through')}>
+      <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={onTogglePendente}
           title={pendente ? 'Pendente de pagamento — clique para marcar como pago' : 'Pago — clique para marcar como pendente'}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-full lg:h-2.5 lg:w-2.5"
+          aria-label={pendente ? 'Pagamento pendente' : 'Pago'}
+          className="group/dot grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors hover:bg-elevate/[0.06] lg:h-5 lg:w-5"
         >
           <span
             className={cn(
-              'h-2.5 w-2.5 rounded-full ring-1 ring-inset transition-colors lg:h-full lg:w-full',
-              pendente ? 'bg-amber-400 ring-amber-500' : 'bg-transparent ring-line hover:ring-foreground/40',
+              'h-2 w-2 rounded-full transition-all',
+              pendente
+                ? 'bg-warning ring-[3px] ring-warning/20'
+                : 'bg-transparent ring-1 ring-inset ring-foreground/20 group-hover/dot:ring-foreground/45',
             )}
           />
         </button>
-        <CurrencyField value={value} onSave={onSave} className="flex-1 bg-transparent text-right" />
+        <div className="h-8 min-w-[92px] flex-1">
+          <CurrencyField
+            value={value}
+            onSave={onSave}
+            className="rounded-md bg-transparent px-2 text-right transition-colors hover:bg-elevate/[0.04] focus:bg-surface focus:ring-1 focus:ring-accent/30"
+          />
+        </div>
       </div>
     </td>
   )
@@ -942,7 +1044,7 @@ function ObservacoesCell({ value, onSave }: { value: string; onSave: (next: stri
   }, [value])
 
   return (
-    <td className="px-2 py-1.5">
+    <td className="px-2.5 py-2">
       <input
         value={local}
         placeholder="Ex.: paga metade/metade..."
@@ -952,7 +1054,7 @@ function ObservacoesCell({ value, onSave }: { value: string; onSave: (next: stri
           focusedRef.current = false
           if (local !== value) onSave(local)
         }}
-        className="h-9 w-full rounded-lg bg-elevate/[0.03] px-2 text-sm text-foreground/70 outline-none focus:bg-card focus:ring-1 focus:ring-accent/30"
+        className="h-8 w-full min-w-[120px] rounded-md border border-transparent bg-elevate/[0.03] px-2.5 text-xs text-foreground/75 outline-none transition-colors placeholder:text-foreground/30 hover:border-line focus:border-accent/40 focus:bg-surface"
       />
     </td>
   )
@@ -1038,8 +1140,11 @@ function ComissaoSdrCell({ entry, tipos }: { entry: CommissionEntry | null; tipo
       }}
       title={`Comissão de ${entry.person} nessa venda: ${formatBRLCents(entry.amountCents)}. Troque o tipo aqui.`}
       className={cn(
-        'h-7 max-w-[170px] rounded-full border-0 px-2 text-[11px] font-medium outline-none',
-        aDefinir ? 'bg-warning/15 text-warning' : semComissao ? 'bg-elevate/[0.06] text-foreground/40' : 'bg-accent/10 text-accent',
+        CELL_SELECT,
+        'max-w-[160px]',
+        aDefinir
+          ? cn('bg-warning/10 ring-warning/30', WARN_TEXT)
+          : semComissao ? 'bg-elevate/[0.04] text-foreground/45 ring-line' : 'bg-accent/[0.08] text-accent ring-accent/20',
       )}
     >
       {valor === '__atual' && (
@@ -1095,20 +1200,20 @@ function VendaRow({
   return (
     <tr
       className={cn(
-        'group border-b border-line/60 last:border-0 hover:bg-elevate/[0.04]',
-        selected && 'bg-accent/5',
+        'group border-b border-lineSoft last:border-0 hover:bg-elevate/[0.025]',
+        selected && 'bg-accent/[0.06] hover:bg-accent/[0.08]',
         row.vendaRevertida && 'text-foreground/40',
       )}
     >
-      <td className="px-4 py-3">
+      <td className="py-2 pl-4 pr-1">
         <input
           type="checkbox"
           checked={selected}
           onChange={onToggleSelect}
-          className="h-4 w-4 rounded border-line accent-accent"
+          className="h-4 w-4 rounded border-line align-middle accent-accent"
         />
       </td>
-      <td className="px-4 py-3">
+      <td className="px-2.5 py-2">
         <button
           type="button"
           onClick={onOpenLead}
@@ -1123,55 +1228,55 @@ function VendaRow({
           >
             {initials(row.nome)}
           </span>
-          <span
-            className={cn(
-              'text-sm group-hover/name:text-accent group-hover/name:underline',
-              row.vendaRevertida && 'line-through decoration-foreground/30',
-            )}
-          >
-            {row.nome || 'Sem nome'}
-          </span>
-          {row.vendaRevertida && (
-            <span className="rounded-full bg-elevate/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-foreground/50">
-              revertida
+          <span className="flex min-w-0 flex-col items-start gap-1">
+            <span
+              className={cn(
+                'text-sm font-medium leading-snug underline-offset-2 group-hover/name:text-accent group-hover/name:underline',
+                row.vendaRevertida ? 'line-through decoration-foreground/30' : 'text-foreground',
+              )}
+            >
+              {row.nome || 'Sem nome'}
             </span>
-          )}
+            {row.vendaRevertida && (
+              <span className={cn(chipClass('neutral'), 'py-0 lg:py-0')}>
+                revertida
+              </span>
+            )}
+          </span>
         </button>
       </td>
-      <td className={cn('px-4 py-3 text-sm text-foreground/70', row.vendaRevertida && 'line-through')}>
+      <td className={cn('px-2.5 py-2 text-sm text-foreground/70', row.vendaRevertida && 'line-through')}>
         {row.sdr || '—'}
       </td>
-      <td className="px-4 py-3">
+      <td className="px-2.5 py-2">
         <select
           value={row.closer}
           onChange={(e) => leadBoardsService.updateRow(row.id, { closer: e.target.value })}
           title="Quem fechou a venda. Só o Luis (closer) tem a comissão escalonada de fechamento — pros demais o campo é só registro de quem fechou."
           className={cn(
-            'h-7 rounded-full border-0 px-2 text-[11px] font-medium outline-none',
-            row.closer ? 'bg-accent/10 text-accent' : 'bg-elevate/[0.06] text-foreground/40',
+            CELL_SELECT,
+            'w-[92px]',
+            row.closer ? 'bg-elevate/[0.03] text-foreground/80 ring-line hover:ring-foreground/25' : 'bg-transparent text-foreground/40 ring-line hover:ring-foreground/25',
           )}
         >
           <option value="">não informado</option>
           {QUEM_FECHA.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </td>
-      <td className="px-4 py-3">
+      <td className="px-2.5 py-2">
         <ComissaoSdrCell entry={comissao} tipos={tiposDeSdr} />
       </td>
-      <td className="px-4 py-3">
+      <td className="px-2.5 py-2">
         <button
           type="button"
           onClick={() => leadBoardsService.updateRow(row.id, { veioDoFunil: !row.veioDoFunil })}
           title={row.veioDoFunil ? 'Veio do funil — clique pra marcar como avulsa' : 'Avulsa — clique pra marcar como funil'}
-          className={cn(
-            'rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors lg:px-2 lg:py-0.5',
-            row.veioDoFunil ? 'bg-accent/10 text-accent' : 'bg-elevate/[0.06] text-foreground/40 hover:bg-elevate/[0.1]',
-          )}
+          className={chipClass(row.veioDoFunil ? 'info' : 'neutral')}
         >
           {row.veioDoFunil ? 'Funil' : 'Avulsa'}
         </button>
       </td>
-      <td className="px-4 py-3">
+      <td className="px-2.5 py-2">
         <div className="flex items-center gap-1.5">
         <button
           type="button"
@@ -1184,29 +1289,27 @@ function VendaRow({
             if (contrato) void contractsService.updateContract(contrato.id, { status: proximo ? 'assinado' : 'pendente' })
           }}
           title={row.contratoAssinado ? 'Assinado — clique pra marcar como pendente' : 'Pendente — clique pra marcar como assinado'}
-          className={cn(
-            'rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors lg:px-2 lg:py-0.5',
-            row.contratoAssinado ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning hover:bg-warning/15',
-          )}
+          className={chipClass(row.contratoAssinado ? 'success' : 'warning')}
         >
+          <ChipDot tone={row.contratoAssinado ? 'success' : 'warning'} />
           {row.contratoAssinado ? 'Assinado' : 'Pendente'}
         </button>
         {contrato ? (
           <Link
             to={`/gestao/contrato?contrato=${contrato.id}`}
             title={contrato.assinado ? 'Abrir o contrato (assinado)' : 'Abrir o contrato (ainda não assinado lá)'}
-            className="grid h-6 w-6 shrink-0 place-items-center rounded text-foreground/35 hover:bg-accent/10 hover:text-accent"
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-foreground/35 transition-colors hover:bg-accent/10 hover:text-accent"
           >
             <FileText className="h-3.5 w-3.5" />
           </Link>
         ) : (
-          <span title="Nenhum contrato gerado na aba Contrato pra essa venda" className="text-[10px] text-foreground/25">
+          <span title="Nenhum contrato gerado na aba Contrato pra essa venda" className="whitespace-nowrap text-[10px] text-foreground/35">
             sem doc
           </span>
         )}
         </div>
       </td>
-      <td className="px-4 py-3">
+      <td className="px-2.5 py-2">
         <FichaCell ficha={ficha} onAbrirCliente={onAbrirCliente} onVincular={onVincularFicha} />
       </td>
       <PendenteValueCell
@@ -1224,7 +1327,7 @@ function VendaRow({
         strikethrough={row.vendaRevertida}
       />
       <ObservacoesCell value={row.observacoes} onSave={saveObs} />
-      <td className="px-2 py-3">
+      <td className="px-1 py-2">
         <button
           type="button"
           onClick={() => setExcluirOpen(true)}
@@ -1339,7 +1442,7 @@ function VendasTrashModal({
           <p className="text-sm text-foreground/40">Nenhuma venda excluída por aqui.</p>
         </div>
       ) : (
-        <ul className="max-h-[50vh] divide-y divide-line/60 overflow-y-auto">
+        <ul className="max-h-[50vh] divide-y divide-lineSoft overflow-y-auto">
           {rows.map((r) => (
             <li key={r.id} className="flex items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">

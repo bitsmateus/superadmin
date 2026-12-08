@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { toast } from 'sonner'
-import { Check, Plus, Settings2, Trash2, X } from 'lucide-react'
+import { Check, Plus, Settings2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
@@ -37,10 +37,32 @@ function rateLabel(t: Pick<CommissionType, 'kind' | 'rateCents' | 'ratePercent'>
   return t.kind === 'fixed' ? formatBRLCents(t.rateCents ?? 0) : `${t.ratePercent ?? 0}%`
 }
 
+/* ---------- Visual (o mesmo da lista de Vendas, pra tela ficar com uma cara só) ---------- */
+const CARD = 'rounded-2xl border border-line bg-card shadow-sm'
+const THEAD_ROW = 'border-b border-line bg-elevate/[0.025] text-left text-[11px] font-semibold uppercase tracking-wider text-foreground/45'
+/** Verde/âmbar de texto: no tema claro os tons do token ficam claros demais sobre branco. */
+const OK_TEXT = 'text-success [[data-theme=light]_&]:text-emerald-600'
+const WARN_TEXT = 'text-warning [[data-theme=light]_&]:text-amber-600'
+const CHIP = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium leading-4 ring-1 ring-inset transition-colors lg:py-0.5'
+const CHIP_OK = cn(CHIP, 'bg-success/10 ring-success/25 hover:bg-success/15', OK_TEXT)
+const CHIP_WARN = cn(CHIP, 'bg-warning/10 ring-warning/30 hover:bg-warning/15', WARN_TEXT)
+
+function SectionHeader({ title, hint, right }: { title: string; hint?: string; right?: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-3">
+      <div className="min-w-0">
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        {hint && <p className="mt-0.5 text-xs text-foreground/45">{hint}</p>}
+      </div>
+      {right}
+    </div>
+  )
+}
+
 /** Botão "Tipos de comissão" pra usar na TopBar de quem incorpora esse painel. */
 export function CommissionTypesButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button variant="secondary" onClick={onClick} leftIcon={<Settings2 className="h-4 w-4" />}>
+    <Button variant="ghost" onClick={onClick} leftIcon={<Settings2 className="h-4 w-4" />}>
       Tipos de comissão
     </Button>
   )
@@ -49,7 +71,7 @@ export function CommissionTypesButton({ onClick }: { onClick: () => void }) {
 /** Botão "Registrar comissão" pra usar na TopBar de quem incorpora esse painel. */
 export function RegisterCommissionButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button onClick={onClick} leftIcon={<Plus className="h-4 w-4" />}>
+    <Button variant="secondary" onClick={onClick} leftIcon={<Plus className="h-4 w-4" />}>
       Registrar comissão
     </Button>
   )
@@ -128,7 +150,7 @@ export function CommissionSdrSection({
   }, [totalsByPerson])
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="space-y-4">
       {manuais.length > 0 && (
         <EntriesTable
           title="Comissões lançadas à mão"
@@ -164,44 +186,57 @@ export function CommissionSdrSection({
         />
       ))}
 
-      <div className="overflow-hidden rounded-2xl bg-card shadow-sm">
-        <div className="border-b border-line px-4 py-3">
-          <p className="text-sm font-semibold text-foreground">Total por pessoa — {periodLabel}</p>
-          <p className="mt-0.5 text-xs text-foreground/45">
-            Só o que está com contrato Assinado entra no pagamento — Pendente é só referência.
-          </p>
-        </div>
+      <div className={cn(CARD, 'overflow-hidden')}>
+        <SectionHeader
+          title={`Total por pessoa — ${periodLabel}`}
+          hint="Só o que está com contrato Assinado entra no pagamento — Pendente é só referência."
+        />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px]">
             <thead>
-              <tr className="border-b border-line text-left text-xs font-semibold uppercase tracking-wide text-foreground/50">
+              <tr className={THEAD_ROW}>
                 <th className="px-4 py-2.5">Pessoa</th>
-                <th className="px-4 py-2.5 text-right">Como SDR</th>
-                <th className="px-4 py-2.5 text-right">Como closer</th>
-                <th className="px-4 py-2.5 text-right">Como suporte</th>
-                <th className="px-4 py-2.5 text-right">Assinado</th>
-                <th className="px-4 py-2.5 text-right">Pendente</th>
+                <th className="w-36 px-4 py-2.5 text-right">Como SDR</th>
+                <th className="w-36 px-4 py-2.5 text-right">Como closer</th>
+                <th className="w-36 px-4 py-2.5 text-right">Como suporte</th>
+                <th className="w-36 px-4 py-2.5 text-right">Assinado</th>
+                <th className="w-36 px-4 py-2.5 text-right">Pendente</th>
               </tr>
             </thead>
             <tbody>
               {pessoasDoTotal.map((name) => {
                 const t = totalsByPerson.get(name) ?? { sdr: 0, closer: 0, suporte: 0, assinado: 0, pendente: 0 }
+                // Zero fica apagado: o olho vai direto pra quem tem valor.
+                const valor = (cents: number, cor = 'text-foreground/75') => (cents > 0 ? cor : 'text-foreground/30')
+                const zerado = t.sdr + t.closer + t.suporte + t.assinado + t.pendente === 0
                 return (
-                  <tr key={name} className="border-b border-line/60 last:border-0">
-                    <td className="px-4 py-2.5 text-sm font-medium text-foreground">{name}</td>
-                    <td className="px-4 py-2.5 text-right text-sm tabular-nums text-foreground/70">
+                  <tr key={name} className="border-b border-lineSoft text-sm tabular-nums last:border-0 hover:bg-elevate/[0.025]">
+                    <td className={cn('px-4 py-2.5 font-medium', zerado ? 'text-foreground/40' : 'text-foreground')}>
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={cn(
+                            'grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold',
+                            zerado ? 'bg-elevate/[0.05] text-foreground/35' : 'bg-accent/10 text-accent',
+                          )}
+                        >
+                          {initials(name)}
+                        </span>
+                        {name}
+                      </div>
+                    </td>
+                    <td className={cn('px-4 py-2.5 text-right', valor(t.sdr))}>
                       {formatBRLCents(t.sdr)}
                     </td>
-                    <td className="px-4 py-2.5 text-right text-sm tabular-nums text-foreground/70">
+                    <td className={cn('px-4 py-2.5 text-right', valor(t.closer))}>
                       {formatBRLCents(t.closer)}
                     </td>
-                    <td className="px-4 py-2.5 text-right text-sm tabular-nums text-foreground/70">
+                    <td className={cn('px-4 py-2.5 text-right', valor(t.suporte))}>
                       {formatBRLCents(t.suporte)}
                     </td>
-                    <td className="px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-success">
+                    <td className={cn('px-4 py-2.5 text-right', t.assinado > 0 ? cn('font-semibold', OK_TEXT) : 'text-foreground/30')}>
                       {formatBRLCents(t.assinado)}
                     </td>
-                    <td className="px-4 py-2.5 text-right text-sm font-medium tabular-nums text-warning">
+                    <td className={cn('px-4 py-2.5 text-right', t.pendente > 0 ? cn('font-medium', WARN_TEXT) : 'text-foreground/30')}>
                       {formatBRLCents(t.pendente)}
                     </td>
                   </tr>
@@ -212,7 +247,7 @@ export function CommissionSdrSection({
         </div>
       </div>
 
-      <p className="text-[11px] text-foreground/40">
+      <p className="px-1 text-[11px] text-foreground/40">
         A comissão do SDR nasce junto com a venda e o tipo se troca na coluna “Comissão” da lista de
         vendas. O fechamento do closer é calculado sozinho.
       </p>
@@ -239,29 +274,32 @@ function EntriesTable({
   const [deleting, setDeleting] = React.useState<CommissionEntry | null>(null)
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-card shadow-sm">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">{title}</p>
-          {hint && <p className="mt-0.5 text-xs text-foreground/45">{hint}</p>}
-        </div>
-        <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">{formatBRLCents(total)}</span>
-      </div>
+    <div className={cn(CARD, 'overflow-hidden')}>
+      <SectionHeader
+        title={title}
+        hint={hint}
+        right={(
+          <div className="shrink-0 rounded-xl bg-elevate/[0.04] px-3 py-1.5 text-right">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-foreground/45">Total</p>
+            <p className="text-base font-semibold leading-tight tabular-nums text-foreground">{formatBRLCents(total)}</p>
+          </div>
+        )}
+      />
       {entries.length === 0 ? (
         <p className="px-4 py-6 text-center text-xs text-foreground/40">Nenhum lançamento nesse período.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px]">
             <thead>
-              <tr className="border-b border-line text-left text-xs font-semibold uppercase tracking-wide text-foreground/50">
-                <th className="px-4 py-3">Nome</th>
-                <th className="px-4 py-3">Pessoa</th>
-                <th className="w-28 px-4 py-3">Contrato</th>
-                <th className="px-4 py-3">Tipo</th>
-                <th className="px-4 py-3">Referência</th>
-                <th className="w-32 px-4 py-3 text-right">Valor</th>
-                <th className="w-32 px-4 py-3 text-center">Status</th>
-                <th className="w-10 px-2 py-3" />
+              <tr className={THEAD_ROW}>
+                <th className="px-4 py-2.5">Nome</th>
+                <th className="px-4 py-2.5">Pessoa</th>
+                <th className="w-28 px-4 py-2.5">Contrato</th>
+                <th className="px-4 py-2.5">Tipo</th>
+                <th className="px-4 py-2.5">Referência</th>
+                <th className="w-32 px-4 py-2.5 text-right">Valor</th>
+                <th className="w-32 px-4 py-2.5 text-center">Status</th>
+                <th className="w-10 px-2 py-2.5" />
               </tr>
             </thead>
             <tbody>
@@ -271,55 +309,56 @@ function EntriesTable({
                 return (
                   <tr
                     key={e.id}
-                    className={cn('border-b border-line/60 last:border-0 hover:bg-elevate/[0.04]', incomplete && 'bg-warning/[0.04]')}
+                    className={cn(
+                      'border-b border-lineSoft last:border-0 hover:bg-elevate/[0.025]',
+                      incomplete && 'bg-warning/[0.04]',
+                    )}
                   >
-                    <td className="px-4 py-3 text-sm">
+                    <td className="px-4 py-2 text-sm">
                       <NomeCell entry={e} onOpenLead={onOpenLead} />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <PersonCell entry={e} />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <button
                         type="button"
                         onClick={() => void commissionsService.updateEntry(e.id, { contratoAssinado: !e.contratoAssinado })}
                         title={e.contratoAssinado ? 'Assinado — clique pra marcar como pendente' : 'Pendente — clique pra marcar como assinado'}
-                        className={cn(
-                          'rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors lg:px-2 lg:py-0.5',
-                          e.contratoAssinado ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning hover:bg-warning/15',
-                        )}
+                        className={e.contratoAssinado ? CHIP_OK : CHIP_WARN}
                       >
+                        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', e.contratoAssinado ? 'bg-success' : 'bg-warning')} aria-hidden />
                         {e.contratoAssinado ? 'Assinado' : 'Pendente'}
                       </button>
                     </td>
-                    <td className="px-4 py-3 text-sm">
+                    <td className="px-4 py-2 text-sm">
                       <TypeCell entry={e} types={types} />
                     </td>
-                    <td className="px-4 py-3 text-sm">
+                    <td className="px-4 py-2 text-sm">
                       <ReferenceCell entry={e} />
                     </td>
-                    <td className="px-4 py-3 text-right text-sm font-medium tabular-nums text-foreground">
+                    <td className="px-4 py-2 text-right text-sm font-medium tabular-nums text-foreground">
                       <AmountCell entry={e} />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <button
                         type="button"
                         onClick={() => onToggle(e)}
-                        className={cn(
-                          'mx-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition-colors lg:py-1',
-                          paid ? 'bg-success/15 text-success hover:bg-success/25' : 'bg-warning/20 text-warning hover:bg-warning/30',
-                        )}
+                        title={paid ? 'Pago — clique pra marcar como pendente' : 'Pendente — clique pra marcar como pago'}
+                        className={cn('mx-auto flex', paid ? CHIP_OK : CHIP_WARN)}
                       >
-                        {paid ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                        {paid
+                          ? <Check className="h-3 w-3" />
+                          : <span className="mx-[3px] h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden />}
                         {paid ? 'Pago' : 'Pendente'}
                       </button>
                     </td>
-                    <td className="px-2 py-3">
+                    <td className="px-2 py-2">
                       <button
                         type="button"
                         onClick={() => setDeleting(e)}
                         title="Excluir lançamento"
-                        className="grid h-9 w-9 place-items-center rounded text-foreground/30 hover:bg-danger/10 hover:text-danger lg:h-7 lg:w-7"
+                        className="grid h-9 w-9 place-items-center rounded-md text-foreground/30 transition-colors hover:bg-danger/10 hover:text-danger lg:h-7 lg:w-7"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -376,7 +415,7 @@ function NomeCell({ entry, onOpenLead }: { entry: CommissionEntry; onOpenLead?: 
         type="button"
         onClick={() => onOpenLead(ligado)}
         title="Ver dados do lead"
-        className="rounded px-1.5 py-0.5 text-left font-medium text-foreground underline decoration-dotted underline-offset-2 hover:bg-elevate/[0.06] hover:text-accent"
+        className="rounded px-1 py-0.5 text-left text-sm font-medium text-foreground underline-offset-2 transition-colors hover:text-accent hover:underline"
       >
         {entry.nome || 'Sem nome'}
       </button>
@@ -400,7 +439,7 @@ function NomeCell({ entry, onOpenLead }: { entry: CommissionEntry; onOpenLead?: 
     <button
       type="button"
       onClick={() => { setValue(entry.nome); setEditing(true) }}
-      className={cn('rounded px-1.5 py-0.5 text-left font-medium hover:bg-elevate/[0.06]', entry.nome ? 'text-foreground' : 'text-warning')}
+      className={cn('rounded px-1 py-0.5 text-left text-sm font-medium hover:bg-elevate/[0.06]', entry.nome ? 'text-foreground' : WARN_TEXT)}
     >
       {entry.nome || 'Definir nome…'}
     </button>
@@ -432,7 +471,7 @@ function PersonCell({ entry }: { entry: CommissionEntry }) {
       onClick={() => { setValue(entry.person); setEditing(true) }}
       className="flex items-center gap-2.5 rounded px-1 py-0.5 hover:bg-elevate/[0.06]"
     >
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent/10 text-[11px] font-semibold text-accent">
+      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/10 text-[10px] font-semibold text-accent">
         {initials(entry.person)}
       </span>
       <span className="text-sm font-medium text-foreground">{entry.person}</span>
@@ -491,7 +530,7 @@ function TypeCell({ entry, types }: { entry: CommissionEntry; types: CommissionT
       onClick={() => setEditing(true)}
       className={cn(
         'rounded px-1.5 py-0.5 text-left hover:bg-elevate/[0.06]',
-        entry.typeId ? 'text-foreground/70' : 'text-warning',
+        entry.typeId ? 'text-foreground/70' : WARN_TEXT,
       )}
     >
       {entry.typeId ? entry.typeLabel : 'Escolher tipo…'}
@@ -560,7 +599,7 @@ function AmountCell({ entry }: { entry: CommissionEntry }) {
     <button
       type="button"
       onClick={() => { setValue(entry.amountCents > 0 ? sanitizeCurrencyRaw(formatBRLCents(entry.amountCents)) : ''); setEditing(true) }}
-      className={cn('rounded px-1.5 py-0.5 hover:bg-elevate/[0.06]', entry.amountCents <= 0 && 'text-warning')}
+      className={cn('rounded px-1.5 py-0.5 hover:bg-elevate/[0.06]', entry.amountCents <= 0 && WARN_TEXT)}
     >
       {entry.amountCents > 0 ? formatBRLCents(entry.amountCents) : 'Definir valor…'}
     </button>

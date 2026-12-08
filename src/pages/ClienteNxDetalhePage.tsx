@@ -180,8 +180,9 @@ export function ClienteNxDetalhePage() {
           <p className="py-16 text-center text-sm text-foreground/60">Cliente não encontrado.</p>
         ) : (
           <>
-            {/* Abas fixas logo abaixo da barra do topo: trocar de aba não exige voltar ao início da página. */}
-            <div className="sticky top-[57px] z-10 -mx-4 bg-bg/95 px-4 backdrop-blur lg:-mx-6 lg:px-6">
+            {/* Abas fixas no alto ao rolar: trocar de aba não exige voltar ao início da página. No celular ficam logo
+                abaixo da linha do menu (que é presa no topo); no desktop o menu rola junto e elas sobem até o topo. */}
+            <div className="topo-abaixo-do-menu sticky z-10 -mx-4 bg-bg/95 px-4 backdrop-blur lg:-mx-6 lg:px-6">
             <Tabs
               value={aba}
               onChange={(v) => setAba(v as Aba)}

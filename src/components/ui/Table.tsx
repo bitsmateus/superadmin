@@ -16,7 +16,7 @@ export function THead({ className, ...rest }: React.HTMLAttributes<HTMLTableSect
   return (
     <thead
       className={cn(
-        'bg-elevate/[0.02] text-[11px] uppercase tracking-wider text-foreground/45',
+        'bg-elevate/[0.02] text-[12px] uppercase tracking-wider text-foreground/45',
         className,
       )}
       {...rest}

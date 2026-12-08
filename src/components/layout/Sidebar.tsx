@@ -1,4 +1,4 @@
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import * as React from 'react'
 import { toast } from 'sonner'
 import { createPortal } from 'react-dom'
@@ -6,22 +6,21 @@ import {
   Archive,
   Bell,
   Briefcase,
-  Building2,
   CalendarDays,
   ChevronDown,
   Columns3,
   Contact,
   Copy,
-  FileSearch,
   Home,
   Megaphone,
   FileText,
   LayoutDashboard,
-  Lightbulb,
+  LayoutGrid,
   LifeBuoy,
   ListTodo,
   ListChecks,
   LogOut,
+  Menu as MenuIcon,
   MessageCircle,
   MessageSquare,
   Moon,
@@ -29,9 +28,7 @@ import {
   Pencil,
   Pin,
   SlidersHorizontal,
-  PanelLeftClose,
   Plus,
-  Radio,
   Headset,
   RotateCcw,
   Settings,
@@ -45,13 +42,13 @@ import {
   Palette,
   Activity,
   Wallet,
+  X,
   Zap,
   Presentation,
   Clock,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { abaDeFora } from '@/lib/abasJuntas'
-import logoNx from '@/assets/logo-nx.jpg'
 import { signOut, useAuth, saveOwnTheme, saveOwnSidebarOrder, saveOwnPinnedMenu } from '@/hooks/useAuth'
 import { canManageUsers, canSeeFinancials } from '@/services/supabase'
 import { useMyOpenTaskCount } from '@/hooks/useTickets'
@@ -72,7 +69,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { LeadPage, LeadPageSection } from '@/types/leadBoard'
 import { caminhoComIdDaAba, slugDaAba } from '@/lib/enderecoDaAba'
-import { SinoDeNotificacoes } from '@/components/notificacoes/SinoDeNotificacoes'
+import { LogoNx } from './LogoNx'
 
 // "Tarefas" (/tarefas) saiu daqui de propósito — agora só se chega lá pela aba dentro de
 // Pipeline (ver PipelineSectionTabs), não mais como item próprio do menu. A rota continua
@@ -86,9 +83,10 @@ const suporteItems = [
   { to: '/agenda', label: 'Agenda', icon: CalendarDays },
   { to: '/atendimento', label: 'Atendimento', icon: Headset },
   // Canais e Tenants viraram abas dentro de Clientes (pedido de 08/12) — ver ClientesHubPage.
+  // Comunicados virou aba dentro de Follow-ups (/followups?aba=comunicados); /comunicados redireciona pra lá.
 ]
 
-const SUPORTE_ROUTES = ['/dashboard-suporte', '/tarefas', '/pipeline', '/clients', '/followups', '/entregas-suporte', '/agenda', '/atendimento', '/canais', '/tenants', '/comunicados', '/nps', '/risco-churn', '/relatorios']
+const SUPORTE_ROUTES = ['/dashboard-suporte', '/tarefas', '/pipeline', '/clients', '/followups', '/agenda', '/atendimento', '/canais', '/tenants', '/nps', '/risco-churn', '/relatorios']
 
 /** Intercala cópias ("Duplicar") logo depois do item original de cada rota. A cópia herda só o
  * ícone; o nome, o id e a ROTA são próprios dela: `/visao/<id>`, que abre a mesma tela do original
@@ -125,18 +123,19 @@ const ROLE_LABELS = {
 } as const
 
 /**
- * Abre/fecha um grupo do menu. A escolha vale enquanto a ABA do navegador está aberta (sessionStorage):
- * ao fechar a aba e voltar, todos os grupos aparecem FECHADOS, pra escolher a aba certa com um clique.
- * Recarregar a página na mesma aba mantém como estava.
+ * Abre/fecha uma seção da gaveta do menu (celular/tablet). A escolha vale enquanto a ABA do navegador está
+ * aberta (sessionStorage): ao fechar a aba e voltar, cada seção volta ao padrão dela (`padrao`).
+ * Recarregar a página na mesma aba mantém como estava. No desktop os grupos são menus suspensos e não usam isto.
  */
-function useGrupoAberto(chave: string): [boolean, React.Dispatch<React.SetStateAction<boolean>>] {
+function useGrupoAberto(chave: string, padrao = false): [boolean, React.Dispatch<React.SetStateAction<boolean>>] {
   const nomeNoArmazenamento = `menu:${chave}:aberto`
   const [aberto, setAberto] = React.useState(() => {
     try {
-      return window.sessionStorage.getItem(nomeNoArmazenamento) === '1'
+      const salvo = window.sessionStorage.getItem(nomeNoArmazenamento)
+      return salvo === null ? padrao : salvo === '1'
     } catch {
-      // Armazenamento bloqueado: fechado é o padrão, e nada quebra por causa disso.
-      return false
+      // Armazenamento bloqueado: vale o padrão, e nada quebra por causa disso.
+      return padrao
     }
   })
   React.useEffect(() => {
@@ -312,7 +311,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
       // exato (/comercial/<id>) nunca bate igualzinho num dicionário fixo.
       if (to.startsWith('/comercial')) return menuAllowed.has('comercial')
       if (to === '/agenda') return acessoAAgenda(menuAllowed)
-      // Follow-ups junta Comunicados (abas, pedido de 08/12): aparece com qualquer uma das duas marcas.
+      // Follow-ups junta Comunicados (aba dentro da mesma tela): aparece com qualquer uma das duas marcas.
       if (to === '/followups') return menuAllowed.has('followups') || menuAllowed.has('comunicados')
       if (to === '/atendimento') return menuAllowed.has('monitor_atendimento')
       // Clientes junta Tenants e Canais: aparece com qualquer uma das três marcas.
@@ -347,7 +346,13 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
     for (const p of supportPages) {
       if (p.id === p.sourceKey) continue
       // Cópias de Tenants e de Canais (que saíram do menu) ficam logo abaixo de Clientes.
-      const ondeFica = p.sourceKey === 'tenants' || p.sourceKey === 'canais' ? 'clientes' : p.sourceKey
+      // Cópias de Comunicados (que virou aba de Follow-ups) ficam logo abaixo de Follow-ups.
+      const ondeFica =
+        p.sourceKey === 'tenants' || p.sourceKey === 'canais'
+          ? 'clientes'
+          : p.sourceKey === 'comunicados'
+            ? 'followups'
+            : p.sourceKey
       const list = map.get(ondeFica) ?? []
       list.push(p)
       map.set(ondeFica, list)
@@ -357,16 +362,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
 
   const { ordenar, arrastar } = useMenuArrastavel()
 
-  const [archivedOpen, setArchivedOpen] = React.useState(false)
   const [supportArchiveOpen, setSupportArchiveOpen] = React.useState(false)
-  // Os grupos nascem FECHADOS e lembram o que a pessoa deixou aberto. Antes eles abriam sozinhos
-  // quando a URL era daquela seção — na prática o menu abria cheio no Dashboard, com dez itens de
-  // Suporte na frente, e era preciso fechar toda vez. Quem quiser ver o grupo clica nele, e ele
-  // fica assim até mandar o contrário.
-  const [comercialOpen, setComercialOpen] = useGrupoAberto('comercial')
-  const [financeiroOpen, setFinanceiroOpen] = useGrupoAberto('financeiro')
-  const [suporteOpen, setSuporteOpen] = useGrupoAberto('suporte')
-  const [clientesNxOpen, setClientesNxOpen] = useGrupoAberto('clientes-nx')
   const [newPageOpen, setNewPageOpen] = React.useState(false)
   const [pagesArchiveOpen, setPagesArchiveOpen] = React.useState(false)
 
@@ -448,7 +444,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
     [
       // Gasto da empresa: só admin e supervisor (SDR não vê). A API também bloqueia.
       ...(seeFinancials ? [{ to: '/trafego', label: 'Tráfego', icon: Megaphone }] : []),
-      // "Equipe" saiu do menu (pedido de 08/12): virou aba dentro de Configurações (/settings?aba=equipe).
+      // "Equipe" (/users) virou aba dentro de Configurações (/settings?aba=equipe); /users redireciona pra lá.
       // "Auditoria" saiu do menu (pedido de 12/11). A rota /auditoria continua, só sem atalho aqui.
       { to: '/settings', label: 'Configurações', icon: Settings },
     ].filter((item) => canSee(item.to) && isSupportPageVisible(item.to)),
@@ -515,604 +511,510 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
     )
   }
 
-  return (
-    <aside
-      className={cn(
-        'fixed left-0 top-0 z-40 flex h-screen w-[220px] flex-col border-r border-line bg-sidebar transition-transform duration-200 ease-out',
-        open ? 'translate-x-0' : '-translate-x-full',
-      )}
-    >
-      <div className="flex items-center gap-2 px-5 py-5">
-        <img src={logoNx} alt="Grupo NX Digital" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
-        <div className="flex flex-col leading-tight">
-          <span className="text-sm font-semibold text-foreground">GRUPO NX DIGITAL</span>
-          <span className="text-[10px] uppercase tracking-wider text-foreground/40">
-            Painel interno
-          </span>
+  // ---------- Navegação: barra do topo + trilho flutuante à esquerda + gaveta no celular ----------
+  // Os itens, as permissões, os fixados e a ordem de cada grupo são os mesmos de sempre (calculados acima);
+  // daqui pra baixo muda só ONDE eles aparecem. Um menu flutuante aberto por vez: grupo do topo
+  // ("g:<grupo>"), botão do trilho ("rail:<x>") ou perfil ("perfil:<onde>").
+  const [aberto, setAberto] = React.useState<{ id: string; ancora?: DOMRect } | null>(null)
+  const popRef = React.useRef<HTMLDivElement>(null)
+  const fecharFlutuante = React.useCallback(() => setAberto(null), [])
+  const alternar = (id: string, el?: HTMLElement | null) =>
+    setAberto((atual) => (atual?.id === id ? null : { id, ancora: el?.getBoundingClientRect() }))
+  useFecharMenuFlutuante(popRef, aberto !== null, fecharFlutuante)
+  // Trocou de tela (inclusive pelo "Duplicar", que navega sozinho): o menu flutuante fecha.
+  React.useEffect(() => { setAberto(null) }, [location.pathname])
+
+  const aoNavegar = React.useCallback(() => {
+    setAberto(null)
+    closeOnMobile()
+  }, [closeOnMobile])
+
+  const alternarTema = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    void saveOwnTheme(next)
+  }
+
+  const iniciais = iniciaisDe(profile?.name || profile?.email || '')
+  const rotaAtual = (to: string) => location.pathname === to
+  const comercialAtivo = location.pathname.startsWith('/comercial') || location.pathname.startsWith('/demandas')
+  const subAbasNx = SUB_ABAS_CLIENTES_NX.filter((sub) => canSee(sub.to))
+
+  /** Uma linha do menu (link). Mesma linha nos menus do topo, no trilho e na gaveta do celular: alfinete,
+   * arrastar pra reordenar, contador e o "⋯" do admin vêm daqui, iguais em todo lugar. */
+  const renderItem = <T extends ItemDoMenu>(
+    item: T,
+    opts: { grupo?: string; lista?: T[]; pinKey?: string; fixado?: boolean; comMenu?: boolean; badge?: number | null; chave?: string } = {},
+  ) => {
+    const Icon = item.icon
+    const chave = opts.pinKey ?? chaveDoItem(item)
+    const drag = opts.grupo && opts.lista ? arrastar(opts.grupo, opts.lista, item) : null
+    const badge = opts.badge ?? null
+    // Follow-ups acende também no endereço antigo de Comunicados, e Configurações no de Equipe: viraram abas
+    // dessas telas e redirecionam pra lá.
+    const ativoExtra =
+      (item.to === '/followups' && location.pathname.startsWith('/comunicados')) ||
+      (item.to === '/settings' && location.pathname.startsWith('/users'))
+    return (
+      <NavLink
+        key={opts.chave ?? item.pageId ?? item.to}
+        to={item.to}
+        end={'end' in item ? (item.end as boolean | undefined) : undefined}
+        onClick={aoNavegar}
+        {...(drag?.handlers ?? {})}
+        className={({ isActive }) =>
+          cn(
+            'group flex items-center gap-2.5 rounded-xl px-3 py-2 text-[14px] transition-colors',
+            isActive || ativoExtra
+              ? 'bg-accent/10 text-accent'
+              : 'text-foreground/75 hover:bg-elevate/[0.05] hover:text-foreground',
+            drag?.classe,
+          )
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <Icon
+              className={cn(
+                'h-4 w-4 shrink-0',
+                opts.fixado ? 'text-amber-500' : isActive || ativoExtra ? 'text-accent' : 'text-foreground/45 group-hover:text-foreground/70',
+              )}
+            />
+            <span className="truncate">{item.label}</span>
+            {badge !== null && (
+              <span className="ml-auto inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-semibold text-white">
+                {badge > 99 ? '99+' : badge}
+              </span>
+            )}
+            <PinToggle
+              pinned={opts.fixado || isPinned(chave)}
+              onToggle={() => togglePin(chave)}
+              className={badge === null ? 'ml-auto' : undefined}
+            />
+            {opts.comMenu && isAdmin && item.pageId && item.pageId !== 'dashboard' && (
+              <SidebarPageMenu pageId={item.pageId} pageName={item.label} sourceKey={item.sourceKey ?? item.pageId} />
+            )}
+          </>
+        )}
+      </NavLink>
+    )
+  }
+
+  const badgeDoSuporte = (item: (typeof suporteOrdenado)[number]) =>
+    'badgeKey' in item && item.badgeKey === 'tasks' && myTasks > 0 ? myTasks : null
+
+  // Os grupos do menu, na ordem de sempre. Cada um só existe se já existia no menu lateral pra essa pessoa.
+  const grupos: GrupoDoMenu[] = []
+  if (suporte.length > 0) {
+    grupos.push({
+      id: 'suporte',
+      rotulo: 'Suporte',
+      icone: LifeBuoy,
+      ativo: suporteActive,
+      itens: () =>
+        suporteOrdenado.map((item) =>
+          renderItem(item, { grupo: 'suporte', lista: suporteOrdenado, comMenu: true, badge: badgeDoSuporte(item) }),
+        ),
+    })
+  }
+  if (comercialItems.length > 0) {
+    grupos.push({
+      id: 'comercial',
+      rotulo: 'Comercial',
+      icone: Briefcase,
+      ativo: comercialAtivo,
+      // "+ Nova aba" (admin): cria uma aba vazia do Comercial.
+      novaAba: isAdmin ? () => { setAberto(null); setNewPageOpen(true) } : undefined,
+      itens: () => comercialOrdenado.map((item) => renderItem(item, { grupo: 'comercial', lista: comercialOrdenado })),
+    })
+  }
+  if (visibleFinanceiroItems.length > 0) {
+    grupos.push({
+      id: 'financeiro',
+      rotulo: 'Gestão',
+      icone: Wallet,
+      ativo: location.pathname.startsWith('/gestao'),
+      itens: () => financeiroOrdenado.map((item) => renderItem(item, { grupo: 'financeiro', lista: financeiroOrdenado })),
+    })
+  }
+  // NX DIGITAL — grupo próprio, com chave de acesso própria. As sub-abas não se arrastam (como antes).
+  if (canSee('/clientesnxdigital')) {
+    grupos.push({
+      id: 'clientes-nx',
+      rotulo: 'NX Digital',
+      icone: Contact,
+      ativo: location.pathname.startsWith('/clientesnxdigital'),
+      itens: () => subAbasNx.map((sub) => renderItem(sub, { pinKey: sub.to })),
+    })
+  }
+  // DEMO STUDIO — link direto (Visão geral, Demos e Exemplos são abas dentro da tela).
+  const mostraDemoStudio = canSee('/demo-studio')
+  const demoStudioAtivo = location.pathname.startsWith('/demo-studio')
+
+  const abrirArquivoComercial = () => { setAberto(null); closeOnMobile(); setPagesArchiveOpen(true) }
+  const abrirArquivoSuporte = () => { setAberto(null); closeOnMobile(); setSupportArchiveOpen(true) }
+
+  /** Botões do admin no fim de "Arquivados": abas arquivadas do Comercial e do Suporte, pra restaurar. */
+  const acoesDosArquivados = isAdmin ? (
+    <>
+      <button type="button" onClick={abrirArquivoComercial} className={classeDaAcao}>
+        <Briefcase className="h-4 w-4 shrink-0 text-foreground/45" />
+        <span>Abas do Comercial</span>
+      </button>
+      <button type="button" onClick={abrirArquivoSuporte} className={classeDaAcao}>
+        <LifeBuoy className="h-4 w-4 shrink-0 text-foreground/45" />
+        <span>Abas do Suporte</span>
+      </button>
+    </>
+  ) : null
+
+  const itensFixados = pinnedItems.map((item) =>
+    renderItem(item, { grupo: 'fixados', lista: pinnedItems, fixado: true, chave: `pinned-${chaveDoItem(item)}` }),
+  )
+  const avisoSemFixados = (
+    <p className="px-3 py-2 text-[13px] leading-snug text-foreground/55">
+      Nada fixado ainda. Abra um grupo do menu, passe o mouse num item e clique no alfinete
+      <Pin className="mx-1 inline h-3.5 w-3.5 -translate-y-px text-amber-500" />
+      pra ele aparecer aqui.
+    </p>
+  )
+
+  // Perfil: marca e versão (só nos menus flutuantes — a gaveta já tem a marca no alto), quem está logado,
+  // tema e Sair.
+  const conteudoDoPerfil = (comMarca = true) => (
+    <>
+      {comMarca && (
+        <div className="flex items-center gap-3 px-2 pb-3 pt-1.5">
+          <LogoNx tamanho={36} />
+          <div className="min-w-0 leading-tight">
+            <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-foreground">Grupo NX Digital</div>
+            <div className="mt-0.5 text-[11px] text-foreground/50">Painel interno · v{__APP_VERSION__}</div>
+          </div>
         </div>
+      )}
+      <div className="flex items-center gap-3 rounded-xl bg-elevate/[0.04] px-2.5 py-2">
+        <Avatar iniciais={iniciais} tamanho="sm" />
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-[13px] font-medium text-foreground/90">{profile?.name || profile?.email || '—'}</div>
+          <div className="text-[10px] uppercase tracking-wider text-foreground/50">{profile ? ROLE_LABELS[profile.role] : '…'}</div>
+        </div>
+      </div>
+      <div className="mt-1.5 space-y-0.5">
+        <button type="button" onClick={alternarTema} className={classeDaAcao}>
+          {theme === 'dark' ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
+          <span>{theme === 'dark' ? 'Tema claro' : 'Tema escuro'}</span>
+        </button>
+        <button type="button" onClick={onLogout} className={classeDaAcao}>
+          <LogOut className="h-4 w-4 shrink-0" />
+          <span>Sair</span>
+        </button>
+      </div>
+    </>
+  )
+
+  const pilula = (ativo: boolean, abertoAgora = false) =>
+    cn(
+      'inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[15px] transition-colors',
+      ativo
+        ? 'bg-accent text-white shadow-[0_8px_20px_-10px_rgba(79,142,247,0.9)]'
+        : abertoAgora
+          ? 'bg-elevate/[0.06] text-foreground'
+          : 'text-foreground/75 hover:bg-elevate/[0.05] hover:text-foreground',
+    )
+
+  // O que cada botão do trilho mostra. Só aparece o que essa pessoa já via no menu lateral.
+  const botoesDoTrilho: BotaoDoTrilho[] = [
+    {
+      id: 'rail:fixados',
+      titulo: 'Fixados',
+      icone: LayoutGrid,
+      ativo: pinnedItems.some((i) => rotaAtual(i.to)),
+      conteudo: () => (pinnedItems.length > 0 ? itensFixados : avisoSemFixados),
+    },
+    ...(secundariosOrdenados.length > 0
+      ? [{
+          id: 'rail:mais',
+          titulo: 'Mais',
+          icone: Settings,
+          ativo: secundariosOrdenados.some((i) => rotaAtual(i.to)) || location.pathname.startsWith('/users'),
+          conteudo: () => secundariosOrdenados.map((item) => renderItem(item, { grupo: 'secundarios', lista: secundariosOrdenados, comMenu: true })),
+        }]
+      : []),
+    ...(arquivadosOrdenados.length > 0
+      ? [{
+          id: 'rail:arquivados',
+          titulo: 'Arquivados',
+          icone: Archive,
+          ativo: arquivadosOrdenados.some((i) => rotaAtual(i.to)),
+          conteudo: () => (
+            <>
+              {arquivadosOrdenados.map((item) => renderItem(item, { grupo: 'arquivados', lista: arquivadosOrdenados, comMenu: true }))}
+              {acoesDosArquivados && <div className="my-1.5 h-px bg-line" />}
+              {acoesDosArquivados}
+            </>
+          ),
+        }]
+      : []),
+  ]
+  const trilhoAberto = aberto?.id.startsWith('rail:') ? botoesDoTrilho.find((b) => b.id === aberto.id) : undefined
+
+  return (
+    <>
+      {/* ---------- Barra do topo: marca à esquerda, grupos numa pílula no centro, perfil à direita ----------
+          No celular vira uma linha compacta (menu ☰, marca e perfil) que fica presa no alto da tela. */}
+      <header
+        data-menu-topo
+        className="relative z-30 flex items-center gap-3 pb-[6px] max-lg:sticky max-lg:top-0 max-lg:border-b max-lg:border-line max-lg:bg-bg/85 max-lg:backdrop-blur-md lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:pb-4"
+        style={{
+          // Respiro e margens por tamanho de tela vêm de index.css ([data-menu-topo]); aqui só se soma a área segura.
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--menu-topo-respiro))',
+          paddingLeft: 'calc(env(safe-area-inset-left, 0px) + var(--menu-topo-lado))',
+          paddingRight: 'calc(env(safe-area-inset-right, 0px) + var(--menu-topo-lado))',
+        }}
+      >
         <button
           type="button"
           onClick={onToggle}
-          aria-label="Recolher menu"
-          className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-lg text-foreground/45 transition-colors hover:bg-elevate/[0.05] hover:text-foreground/80"
+          aria-label="Abrir menu"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-card text-foreground/75 shadow-sm transition-colors hover:text-foreground lg:hidden"
         >
-          <PanelLeftClose className="h-4 w-4" />
+          <MenuIcon className="h-5 w-5" />
         </button>
-      </div>
 
-      <nav className="mt-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-4">
-        {/* Início: a tela de entrada (atalhos, páginas recentes e as demandas da pessoa). */}
-        <NavLink
-          to="/"
-          end
-          onClick={closeOnMobile}
-          className={({ isActive }) =>
-            cn(
-              'group mb-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
-              isActive ? 'bg-elevate/[0.05] text-foreground' : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
-            )
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <Home className={cn('h-4 w-4 shrink-0', isActive ? 'text-accent' : 'text-foreground/50 group-hover:text-foreground/75')} />
-              <span>Início</span>
-            </>
-          )}
-        </NavLink>
-        {/* Fixados — o que a própria pessoa marcou com o alfinete, sempre no topo de tudo e com
-            um tom de cor próprio (âmbar) pra se diferenciar do resto do menu. */}
-        {pinnedItems.length > 0 && (
-          <>
-            <div className="flex items-center gap-1.5 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-500/80">
-              <Pin className="h-3 w-3 fill-amber-500/30" />
-              <span>Fixados</span>
-            </div>
-            {pinnedItems.map((item) => {
-              const Icon = item.icon
-              const key = chaveDoItem(item)
-              const drag = arrastar('fixados', pinnedItems, item)
+        <Link to="/" onClick={aoNavegar} className="flex min-w-0 items-center gap-2.5 justify-self-start" aria-label="Grupo NX Digital — Início">
+          <LogoNx tamanho={36} />
+          <span className="truncate text-[13px] font-bold uppercase tracking-[0.16em] text-foreground max-lg:text-[12px] lg:hidden xl:inline">
+            Grupo NX Digital
+          </span>
+          <span className="hidden shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] leading-4 text-foreground/55 xl:inline">
+            v{__APP_VERSION__}
+          </span>
+        </Link>
+
+        <nav aria-label="Menu principal" className="hidden min-w-0 justify-center lg:flex">
+          <div className="menu-pilula flex items-center gap-0.5 rounded-full border border-line bg-card p-1 shadow-[0_10px_30px_-18px_rgba(20,35,70,0.35)]">
+            <NavLink to="/" end onClick={aoNavegar} className={({ isActive }) => pilula(isActive)}>
+              Início
+            </NavLink>
+            {grupos.map((g) => {
+              const esteAberto = aberto?.id === `g:${g.id}`
               return (
-                <NavLink
-                  key={`pinned-${key}`}
-                  to={item.to}
-                  end={'end' in item ? (item.end as boolean | undefined) : undefined}
-                  onClick={closeOnMobile}
-                  {...drag.handlers}
-                  className={({ isActive }) =>
-                    cn(
-                      'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ring-1 transition-colors',
-                      isActive
-                        ? 'bg-amber-500/15 text-foreground ring-amber-500/40'
-                        : 'bg-amber-500/[0.06] text-foreground/80 ring-amber-500/20 hover:bg-amber-500/10',
-                      drag.classe,
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-amber-500' : 'text-amber-500/70')} />
-                      <span className="truncate">{item.label}</span>
-                      <PinToggle pinned onToggle={() => togglePin(key)} className="ml-auto" />
-                    </>
-                  )}
-                </NavLink>
-              )
-            })}
-            <div className="my-2 h-px bg-elevate/[0.05]" />
-          </>
-        )}
-
-        {/* Suporte — grupo expansível com subpáginas */}
-        {suporte.length > 0 && (
-        <>
-        <button
-          type="button"
-          onClick={() => setSuporteOpen((o) => !o)}
-          className={cn(
-            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
-            suporteActive
-              ? 'text-foreground'
-              : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
-          )}
-        >
-          <LifeBuoy
-            className={cn(
-              'h-4 w-4 shrink-0',
-              suporteActive ? 'text-accent' : 'text-foreground/50 group-hover:text-foreground/75',
-            )}
-          />
-          <span>Suporte</span>
-          <ChevronDown
-            className={cn(
-              'ml-auto h-3.5 w-3.5 shrink-0 transition-transform',
-              suporteOpen ? '' : '-rotate-90',
-            )}
-          />
-        </button>
-        {suporteOpen &&
-          suporteOrdenado.map((item) => {
-            const Icon = item.icon
-            const badge =
-              'badgeKey' in item && item.badgeKey === 'tasks' && myTasks > 0
-                ? myTasks
-                : null
-            const drag = arrastar('suporte', suporteOrdenado, item)
-            return (
-              <NavLink
-                key={item.pageId ?? item.to}
-                to={item.to}
-                end={'end' in item ? (item.end as boolean | undefined) : undefined}
-                onClick={closeOnMobile}
-                {...drag.handlers}
-                className={({ isActive }) =>
-                  cn(
-                    'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
-                    isActive
-                      ? 'bg-elevate/[0.05] text-foreground'
-                      : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
-                    drag.classe,
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <Icon
-                      className={cn(
-                        'h-4 w-4 shrink-0',
-                        isActive ? 'text-accent' : 'text-foreground/40 group-hover:text-foreground/70',
-                      )}
-                    />
-                    <span className="truncate">{item.label}</span>
-                    {badge !== null && (
-                      <span className="ml-auto inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-semibold text-white">
-                        {badge > 99 ? '99+' : badge}
-                      </span>
-                    )}
-                    <PinToggle
-                      pinned={isPinned(chaveDoItem(item))}
-                      onToggle={() => togglePin(chaveDoItem(item))}
-                      className={badge === null ? 'ml-auto' : undefined}
-                    />
-                    {isAdmin && item.pageId && item.pageId !== 'dashboard' && (
-                      <SidebarPageMenu
-                        pageId={item.pageId}
-                        pageName={item.label}
-                        sourceKey={item.sourceKey ?? item.pageId}
-                      />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            )
-          })}
-        </>
-        )}
-
-        {/* Comercial — grupo expansível com subpáginas */}
-        {comercialItems.length > 0 && (
-        <>
-        <button
-          type="button"
-          onClick={() => setComercialOpen((o) => !o)}
-          className={cn(
-            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
-            location.pathname.startsWith('/comercial') || location.pathname.startsWith('/demandas')
-              ? 'text-foreground'
-              : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
-          )}
-        >
-          <Briefcase
-            className={cn(
-              'h-4 w-4 shrink-0',
-              location.pathname.startsWith('/comercial') || location.pathname.startsWith('/demandas')
-                ? 'text-accent'
-                : 'text-foreground/50 group-hover:text-foreground/75',
-            )}
-          />
-          <span>Comercial</span>
-          {isAdmin && (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(e) => { e.stopPropagation(); setNewPageOpen(true) }}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setNewPageOpen(true) } }}
-              title="Nova aba"
-              className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </span>
-          )}
-          <ChevronDown
-            className={cn(
-              'h-3.5 w-3.5 shrink-0 transition-transform',
-              comercialOpen ? '' : '-rotate-90',
-              isAdmin ? '' : 'ml-auto',
-            )}
-          />
-        </button>
-        {comercialOpen && (
-          <>
-            {comercialOrdenado.map((item) => {
-              const { to, label, icon: Icon } = item
-              const drag = arrastar('comercial', comercialOrdenado, item)
-              return (
-                <NavLink
-                  key={to}
-                  to={to}
-                  onClick={closeOnMobile}
-                  {...drag.handlers}
-                  className={({ isActive }) =>
-                    cn(
-                      'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
-                      isActive
-                        ? 'bg-elevate/[0.05] text-foreground'
-                        : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
-                      drag.classe,
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <Icon
-                        className={cn(
-                          'h-4 w-4 shrink-0',
-                          isActive ? 'text-accent' : 'text-foreground/40 group-hover:text-foreground/70',
+                <div key={g.id} className="relative">
+                  <button
+                    type="button"
+                    data-nav-gatilho
+                    aria-expanded={esteAberto}
+                    aria-haspopup="true"
+                    onClick={() => alternar(`g:${g.id}`)}
+                    className={pilula(g.ativo, esteAberto)}
+                  >
+                    {g.rotulo}
+                    <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 opacity-70 transition-transform', esteAberto && 'rotate-180')} />
+                  </button>
+                  {esteAberto && (
+                    <div
+                      ref={popRef}
+                      className="menu-flutuante absolute left-1/2 top-full z-40 mt-3 flex w-[300px] -translate-x-1/2 flex-col rounded-2xl border border-line bg-card p-2 shadow-xl"
+                    >
+                      <CabecalhoDoFlutuante
+                        rotulo={g.rotulo}
+                        acao={g.novaAba && (
+                          <button
+                            type="button"
+                            onClick={g.novaAba}
+                            title="Nova aba"
+                            className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] text-foreground/60 transition-colors hover:bg-elevate/[0.06] hover:text-foreground"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Nova aba
+                          </button>
                         )}
                       />
-                      <span className="truncate">{label}</span>
-                      <PinToggle
-                        pinned={isPinned(chaveDoItem(item))}
-                        onToggle={() => togglePin(chaveDoItem(item))}
-                        className="ml-auto"
-                      />
-                    </>
+                      <div className="max-h-[min(70vh,560px)] space-y-0.5 overflow-y-auto">{g.itens()}</div>
+                    </div>
                   )}
-                </NavLink>
+                </div>
               )
             })}
-          </>
-        )}
-        </>
-        )}
+            {mostraDemoStudio && (
+              <NavLink to="/demo-studio" onClick={aoNavegar} className={() => pilula(demoStudioAtivo)}>
+                Demo Studio
+              </NavLink>
+            )}
+          </div>
+        </nav>
 
-        {/* Financeiro — grupo expansível com Vendas e Contrato */}
-        {visibleFinanceiroItems.length > 0 && (
-        <>
-        <button
-          type="button"
-          onClick={() => setFinanceiroOpen((o) => !o)}
-          className={cn(
-            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
-            location.pathname.startsWith('/gestao')
-              ? 'text-foreground'
-              : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
-          )}
-        >
-          <Wallet
-            className={cn(
-              'h-4 w-4 shrink-0',
-              location.pathname.startsWith('/gestao')
-                ? 'text-accent'
-                : 'text-foreground/50 group-hover:text-foreground/75',
-            )}
-          />
-          <span>Gestão</span>
-          <ChevronDown
-            className={cn(
-              'ml-auto h-3.5 w-3.5 shrink-0 transition-transform',
-              financeiroOpen ? '' : '-rotate-90',
-            )}
-          />
-        </button>
-        {financeiroOpen && financeiroOrdenado.map((item) => {
-          const { to, label, icon: Icon } = item
-          const drag = arrastar('financeiro', financeiroOrdenado, item)
-          return (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={closeOnMobile}
-              {...drag.handlers}
-              className={({ isActive }) =>
-                cn(
-                  'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
-                  isActive
-                    ? 'bg-elevate/[0.05] text-foreground'
-                    : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
-                  drag.classe,
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon
-                    className={cn(
-                      'h-4 w-4 shrink-0',
-                      isActive ? 'text-accent' : 'text-foreground/40 group-hover:text-foreground/70',
-                    )}
-                  />
-                  <span className="truncate">{label}</span>
-                  <PinToggle
-                    pinned={isPinned(chaveDoItem(item))}
-                    onToggle={() => togglePin(chaveDoItem(item))}
-                    className="ml-auto"
-                  />
-                </>
-              )}
-            </NavLink>
-          )
-        })}
-        </>
-        )}
-
-        {/* NX DIGITAL — grupo próprio (Clientes, Tráfego, Estratégias), com chave de acesso própria */}
-        {canSee('/clientesnxdigital') && (
-        <>
-        <button
-          type="button"
-          onClick={() => setClientesNxOpen((o) => !o)}
-          className={cn(
-            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
-            location.pathname.startsWith('/clientesnxdigital')
-              ? 'text-foreground'
-              : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
-          )}
-        >
-          <Contact
-            className={cn(
-              'h-4 w-4 shrink-0',
-              location.pathname.startsWith('/clientesnxdigital')
-                ? 'text-accent'
-                : 'text-foreground/50 group-hover:text-foreground/75',
-            )}
-          />
-          <span className="truncate">NX DIGITAL</span>
-          <ChevronDown
-            className={cn(
-              'ml-auto h-3.5 w-3.5 shrink-0 transition-transform',
-              clientesNxOpen ? '' : '-rotate-90',
-            )}
-          />
-        </button>
-        {clientesNxOpen &&
-          SUB_ABAS_CLIENTES_NX.filter((sub) => canSee(sub.to)).map((sub) => (
-            <NavLink
-              key={sub.to}
-              to={sub.to}
-              onClick={closeOnMobile}
-              className={({ isActive }) =>
-                cn(
-                  'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
-                  isActive
-                    ? 'bg-elevate/[0.05] text-foreground'
-                    : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <sub.icon
-                    className={cn(
-                      'h-4 w-4 shrink-0',
-                      isActive ? 'text-accent' : 'text-foreground/40 group-hover:text-foreground/70',
-                    )}
-                  />
-                  <span className="truncate">{sub.label}</span>
-                  <PinToggle pinned={isPinned(sub.to)} onToggle={() => togglePin(sub.to)} className="ml-auto" />
-                </>
-              )}
-            </NavLink>
-          ))}
-        </>
-        )}
-
-        {/* DEMO STUDIO — demos interativas por link, com marca de acesso própria (demo_studio). Uma tela só: Visão geral,
-            Demos e Exemplos são abas dentro dela (DemoStudioPage). */}
-        {canSee('/demo-studio') && (
-          <NavLink
-            to="/demo-studio"
-            onClick={closeOnMobile}
-            className={cn(
-              'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
-              location.pathname.startsWith('/demo-studio')
-                ? 'bg-elevate/[0.05] text-foreground'
-                : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
-            )}
+        <div className="relative ml-auto flex items-center gap-2 lg:ml-0 lg:justify-self-end">
+          <button
+            type="button"
+            data-nav-gatilho
+            aria-label="Perfil"
+            aria-expanded={aberto?.id === 'perfil:topo'}
+            onClick={() => alternar('perfil:topo')}
+            className="rounded-full transition-transform hover:scale-[1.03]"
           >
-            <Presentation
-              className={cn(
-                'h-4 w-4 shrink-0',
-                location.pathname.startsWith('/demo-studio')
-                  ? 'text-accent'
-                  : 'text-foreground/50 group-hover:text-foreground/75',
-              )}
-            />
-            <span className="truncate">DEMO STUDIO</span>
-          </NavLink>
+            <Avatar iniciais={iniciais} />
+          </button>
+          {aberto?.id === 'perfil:topo' && (
+            <div
+              ref={popRef}
+              className="menu-flutuante absolute right-0 top-full z-40 mt-3 w-[280px] rounded-2xl border border-line bg-card p-2 shadow-xl"
+            >
+              {conteudoDoPerfil()}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* ---------- Trilho flutuante à esquerda (desktop): fixados, mais, arquivados, perfil e tema ---------- */}
+      <div className="pointer-events-none fixed inset-y-0 left-4 z-30 hidden items-center lg:flex">
+        <nav
+          aria-label="Atalhos"
+          className="menu-trilho pointer-events-auto flex w-14 flex-col items-center gap-1.5 rounded-full border border-line bg-card py-2 shadow-[0_10px_30px_-18px_rgba(20,35,70,0.35)]"
+        >
+          {botoesDoTrilho.map((b, i) => (
+            <React.Fragment key={b.id}>
+              <BotaoRedondo
+                titulo={b.titulo}
+                icone={b.icone}
+                ativo={b.ativo || aberto?.id === b.id}
+                onClick={(el) => alternar(b.id, el)}
+              />
+              {i === 0 && <div className="my-0.5 h-px w-6 bg-line" aria-hidden />}
+            </React.Fragment>
+          ))}
+          <BotaoRedondo
+            titulo="Perfil"
+            icone={UserCircle2}
+            ativo={aberto?.id === 'perfil:trilho'}
+            onClick={(el) => alternar('perfil:trilho', el)}
+          />
+          <BotaoRedondo
+            titulo={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+            icone={theme === 'dark' ? Sun : Moon}
+            ativo={false}
+            semGatilho
+            onClick={alternarTema}
+          />
+        </nav>
+      </div>
+      {(trilhoAberto || aberto?.id === 'perfil:trilho') && aberto?.ancora && (
+        <div
+          ref={popRef}
+          style={posicaoAoLadoDoTrilho(aberto.ancora)}
+          className="menu-flutuante fixed z-40 hidden w-[288px] flex-col rounded-2xl border border-line bg-card p-2 shadow-xl lg:flex"
+        >
+          {trilhoAberto ? (
+            <>
+              <CabecalhoDoFlutuante rotulo={trilhoAberto.titulo} />
+              <div className="min-h-0 space-y-0.5 overflow-y-auto">{trilhoAberto.conteudo()}</div>
+            </>
+          ) : (
+            conteudoDoPerfil()
+          )}
+        </div>
+      )}
+
+      {/* ---------- Gaveta do celular/tablet: todos os grupos empilhados, mais o que fica no trilho ---------- */}
+      <aside
+        aria-label="Menu"
+        className={cn(
+          'menu-gaveta fixed inset-y-0 left-0 z-40 flex w-[300px] max-w-[86vw] flex-col border-r border-line bg-card shadow-2xl transition-transform duration-200 ease-out lg:hidden',
+          open ? 'translate-x-0' : '-translate-x-full',
         )}
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        }}
+      >
+        <div className="flex items-center gap-2.5 px-4 py-4">
+          <LogoNx tamanho={34} />
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-[12px] font-bold uppercase tracking-[0.14em] text-foreground">Grupo NX Digital</div>
+            <div className="text-[10px] text-foreground/45"><span className="uppercase tracking-wider">Painel interno</span> · v{__APP_VERSION__}</div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar menu"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-foreground/55 transition-colors hover:bg-elevate/[0.06] hover:text-foreground"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
 
-        {(secondaryItems.length > 0 || archivedItems.length > 0) && (
-        <>
-        <div className="my-2 h-px bg-elevate/[0.05]" />
-
-        {secundariosOrdenados.map((item) => {
-          const { to, label, icon: Icon, pageId, sourceKey } = item
-          const drag = arrastar('secundarios', secundariosOrdenados, item)
-          return (
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-4">
           <NavLink
-            key={pageId ?? to}
-            to={to}
-            onClick={closeOnMobile}
-            {...drag.handlers}
+            to="/"
+            end
+            onClick={aoNavegar}
             className={({ isActive }) =>
               cn(
-                'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
-                isActive
-                  ? 'bg-elevate/[0.05] text-foreground'
-                  : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
-                drag.classe,
+                'group mb-1 flex items-center gap-2.5 rounded-xl px-3 py-2 text-[14px] transition-colors',
+                isActive ? 'bg-accent/10 text-accent' : 'text-foreground/75 hover:bg-elevate/[0.05] hover:text-foreground',
               )
             }
           >
-            {({ isActive }) => (
-              <>
-                <Icon
-                  className={cn(
-                    'h-4 w-4 shrink-0',
-                    isActive
-                      ? 'text-accent'
-                      : 'text-foreground/50 group-hover:text-foreground/75',
-                  )}
-                />
-                <span className="truncate">{label}</span>
-                <PinToggle
-                  pinned={isPinned(chaveDoItem(item))}
-                  onToggle={() => togglePin(chaveDoItem(item))}
-                  className="ml-auto"
-                />
-                {isAdmin && pageId && (
-                  <SidebarPageMenu pageId={pageId} pageName={label} sourceKey={sourceKey ?? pageId} />
-                )}
-              </>
-            )}
+            <Home className="h-4 w-4 shrink-0" />
+            <span>Início</span>
           </NavLink>
-          )
-        })}
-
-        {/* Arquivados — recolhido por padrão */}
-        {archivedItems.length > 0 && (
-          <>
-            <div className="my-2 h-px bg-elevate/[0.05]" />
-            <button
-              type="button"
-              onClick={() => setArchivedOpen((o) => !o)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium uppercase tracking-wider text-foreground/40 transition-colors hover:bg-elevate/[0.03] hover:text-foreground/70"
-            >
-              <Archive className="h-3.5 w-3.5 shrink-0" />
-              <span>Arquivados</span>
-              <ChevronDown
-                className={cn(
-                  'ml-auto h-3.5 w-3.5 transition-transform',
-                  archivedOpen ? '' : '-rotate-90',
-                )}
-              />
-            </button>
-            {archivedOpen &&
-              arquivadosOrdenados.map((item) => {
-                const { to, label, icon: Icon, pageId, sourceKey } = item
-                const drag = arrastar('arquivados', arquivadosOrdenados, item)
-                return (
-                <NavLink
-                  key={pageId ?? to}
-                  to={to}
-                  onClick={closeOnMobile}
-                  {...drag.handlers}
-                  className={({ isActive }) =>
-                    cn(
-                      'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
-                      isActive
-                        ? 'bg-elevate/[0.05] text-foreground'
-                        : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
-                      drag.classe,
-                    )
-                  }
+          {pinnedItems.length > 0 && (
+            <SecaoDaGaveta chave="fixados" rotulo="Fixados" icone={Pin}>
+              {itensFixados}
+            </SecaoDaGaveta>
+          )}
+          {grupos.map((g) => (
+            <SecaoDaGaveta
+              key={g.id}
+              chave={g.id}
+              rotulo={g.rotulo}
+              icone={g.icone}
+              ativo={g.ativo}
+              acao={g.novaAba && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => { e.stopPropagation(); g.novaAba?.() }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); g.novaAba?.() } }}
+                  title="Nova aba"
+                  className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-foreground/45 hover:bg-elevate/[0.06] hover:text-foreground/80"
                 >
-                  {({ isActive }) => (
-                    <>
-                      <Icon
-                        className={cn(
-                          'h-4 w-4 shrink-0',
-                          isActive ? 'text-accent' : 'text-foreground/40 group-hover:text-foreground/70',
-                        )}
-                      />
-                      <span className="truncate">{label}</span>
-                      <PinToggle
-                        pinned={isPinned(chaveDoItem(item))}
-                        onToggle={() => togglePin(chaveDoItem(item))}
-                        className="ml-auto"
-                      />
-                      {isAdmin && pageId && (
-                        <SidebarPageMenu pageId={pageId} pageName={label} sourceKey={sourceKey ?? pageId} />
-                      )}
-                    </>
-                  )}
-                </NavLink>
-                )
-              })}
-            {archivedOpen && isAdmin && (
-              <button
-                type="button"
-                onClick={() => setPagesArchiveOpen(true)}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm text-foreground/45 transition-colors hover:bg-elevate/[0.03] hover:text-foreground/80"
-              >
-                <Briefcase className="h-4 w-4 shrink-0 text-foreground/40" />
-                <span>Abas do Comercial</span>
-              </button>
-            )}
-            {archivedOpen && isAdmin && (
-              <button
-                type="button"
-                onClick={() => setSupportArchiveOpen(true)}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm text-foreground/45 transition-colors hover:bg-elevate/[0.03] hover:text-foreground/80"
-              >
-                <LifeBuoy className="h-4 w-4 shrink-0 text-foreground/40" />
-                <span>Abas do Suporte</span>
-              </button>
-            )}
-          </>
-        )}
-        </>
-        )}
-      </nav>
+                  <Plus className="h-3.5 w-3.5" />
+                </span>
+              )}
+            >
+              {g.itens()}
+            </SecaoDaGaveta>
+          ))}
+          {mostraDemoStudio && (
+            <NavLink
+              to="/demo-studio"
+              onClick={aoNavegar}
+              className={cn(
+                'group flex items-center gap-2.5 rounded-xl px-3 py-2 text-[14px] transition-colors',
+                demoStudioAtivo ? 'bg-accent/10 text-accent' : 'text-foreground/75 hover:bg-elevate/[0.05] hover:text-foreground',
+              )}
+            >
+              <Presentation className="h-4 w-4 shrink-0" />
+              <span className="truncate">Demo Studio</span>
+            </NavLink>
+          )}
+          {secundariosOrdenados.length > 0 && (
+            <SecaoDaGaveta chave="mais" rotulo="Mais" icone={Settings}>
+              {secundariosOrdenados.map((item) => renderItem(item, { grupo: 'secundarios', lista: secundariosOrdenados, comMenu: true }))}
+            </SecaoDaGaveta>
+          )}
+          {arquivadosOrdenados.length > 0 && (
+            <SecaoDaGaveta chave="arquivados" rotulo="Arquivados" icone={Archive} padrao={false}>
+              {arquivadosOrdenados.map((item) => renderItem(item, { grupo: 'arquivados', lista: arquivadosOrdenados, comMenu: true }))}
+              {acoesDosArquivados}
+            </SecaoDaGaveta>
+          )}
+        </nav>
 
-      <div className="border-t border-line p-3 space-y-1">
-        {/* Usuário */}
-        <div className="flex items-center gap-2 rounded-lg px-2 py-1.5">
-          <div className="grid h-7 w-7 place-items-center rounded-full bg-elevate/[0.05] text-foreground/70 ring-1 ring-line">
-            <UserCircle2 className="h-4 w-4" />
-          </div>
-          <div className="min-w-0 flex-1 leading-tight">
-            <div className="truncate text-xs font-medium text-foreground/90">
-              {profile?.name || profile?.email || '—'}
-            </div>
-            <div className="text-[10px] uppercase tracking-wider text-foreground/50">
-              {profile ? ROLE_LABELS[profile.role] : '…'}
-            </div>
-          </div>
-          {/* Notificações do comercial: só aparece pra quem recebe (Arthur e Luis). */}
-          <SinoDeNotificacoes />
-        </div>
-
-        {/* Tema */}
-        <button
-          onClick={() => {
-            const next = theme === 'dark' ? 'light' : 'dark'
-            setTheme(next)
-            void saveOwnTheme(next)
-          }}
-          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground/65 transition-colors hover:bg-elevate/[0.04] hover:text-foreground"
-        >
-          {theme === 'dark'
-            ? <Sun className="h-4 w-4 shrink-0" />
-            : <Moon className="h-4 w-4 shrink-0" />}
-          <span>{theme === 'dark' ? 'Tema claro' : 'Tema escuro'}</span>
-        </button>
-
-        {/* Sair */}
-        <button
-          onClick={onLogout}
-          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground/65 transition-colors hover:bg-elevate/[0.04] hover:text-foreground"
-        >
-          <LogOut className="h-4 w-4 shrink-0" />
-          Sair
-        </button>
-
-        {/* Versão */}
-        <div className="pt-1 text-center text-[10px] text-foreground/30 select-none">
-          v{__APP_VERSION__}
-        </div>
-      </div>
+        <div className="border-t border-line p-3">{conteudoDoPerfil(false)}</div>
+      </aside>
 
       <NewComercialPageModal
         open={newPageOpen}
@@ -1121,8 +1023,190 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
       />
       <ArchivedComercialPagesModal open={pagesArchiveOpen} onClose={() => setPagesArchiveOpen(false)} section="comercial" />
       <ArchivedSupportPagesModal open={supportArchiveOpen} onClose={() => setSupportArchiveOpen(false)} />
-    </aside>
+    </>
   )
+}
+
+/** Um item de qualquer grupo do menu. */
+type ItemDoMenu = {
+  to: string
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+  pageId?: string
+  sourceKey?: string
+}
+
+type GrupoDoMenu = {
+  id: string
+  rotulo: string
+  icone: React.ComponentType<{ className?: string }>
+  ativo: boolean
+  /** Só no Comercial, pra admin: abre "Nova aba do Comercial". */
+  novaAba?: () => void
+  itens: () => React.ReactNode
+}
+
+type BotaoDoTrilho = {
+  id: string
+  titulo: string
+  icone: React.ComponentType<{ className?: string }>
+  ativo: boolean
+  conteudo: () => React.ReactNode
+}
+
+const classeDaAcao =
+  'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[14px] text-foreground/75 transition-colors hover:bg-elevate/[0.05] hover:text-foreground'
+
+/** "MB" de "Mateus Bitencourt"; uma letra só quando há um nome só. */
+function iniciaisDe(nome: string): string {
+  const partes = nome.replace(/@.*/, '').trim().split(/\s+/).filter(Boolean)
+  if (partes.length === 0) return '?'
+  const primeira = partes[0][0] ?? ''
+  const ultima = partes.length > 1 ? partes[partes.length - 1][0] ?? '' : ''
+  return (primeira + ultima).toUpperCase()
+}
+
+function Avatar({ iniciais, tamanho = 'md' }: { iniciais: string; tamanho?: 'sm' | 'md' }) {
+  return (
+    <span
+      className={cn(
+        'grid shrink-0 select-none place-items-center rounded-full bg-accent font-semibold text-white shadow-[0_8px_18px_-10px_rgba(79,142,247,0.9)]',
+        tamanho === 'sm' ? 'h-8 w-8 text-[12px]' : 'h-10 w-10 text-[13px]',
+      )}
+    >
+      {iniciais}
+    </span>
+  )
+}
+
+/** Título pequeno em caixa alta no alto de um menu flutuante ("SUPORTE", "FIXADOS"…). */
+function CabecalhoDoFlutuante({ rotulo, acao }: { rotulo: string; acao?: React.ReactNode }) {
+  return (
+    <div className="flex min-h-8 shrink-0 items-center justify-between gap-2 px-3 pb-1.5 pt-1">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground/45">{rotulo}</span>
+      {acao}
+    </div>
+  )
+}
+
+/** Botão redondo do trilho. Ativo = círculo azul com ícone branco. */
+function BotaoRedondo({
+  titulo,
+  icone: Icone,
+  ativo,
+  onClick,
+  semGatilho,
+}: {
+  titulo: string
+  icone: React.ComponentType<{ className?: string }>
+  ativo: boolean
+  onClick: (el: HTMLButtonElement) => void
+  /** Botão que não abre menu (tema): não precisa da marca de gatilho. */
+  semGatilho?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      title={titulo}
+      aria-label={titulo}
+      data-nav-gatilho={semGatilho ? undefined : true}
+      onClick={(e) => onClick(e.currentTarget)}
+      className={cn(
+        'grid h-11 w-11 place-items-center rounded-full transition-colors',
+        ativo
+          ? 'bg-accent text-white shadow-[0_8px_18px_-10px_rgba(79,142,247,0.9)]'
+          : 'text-foreground/60 hover:bg-elevate/[0.06] hover:text-foreground',
+      )}
+    >
+      <Icone className="h-[19px] w-[19px]" />
+    </button>
+  )
+}
+
+/** Seção da gaveta do celular: título que abre/fecha (lembrado na aba do navegador, ver useGrupoAberto). */
+function SecaoDaGaveta({
+  chave,
+  rotulo,
+  icone: Icone,
+  ativo,
+  acao,
+  padrao = true,
+  children,
+}: {
+  chave: string
+  rotulo: string
+  icone: React.ComponentType<{ className?: string }>
+  ativo?: boolean
+  acao?: React.ReactNode
+  padrao?: boolean
+  children: React.ReactNode
+}) {
+  const [aberto, setAberto] = useGrupoAberto(`gaveta-${chave}`, padrao)
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        onClick={() => setAberto((o) => !o)}
+        className={cn(
+          'flex w-full items-center gap-2 rounded-xl px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors hover:bg-elevate/[0.04]',
+          ativo ? 'text-accent' : 'text-foreground/45',
+        )}
+      >
+        <Icone className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">{rotulo}</span>
+        <span className="ml-auto flex items-center gap-1">
+          {acao}
+          <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 transition-transform', aberto ? '' : '-rotate-90')} />
+        </span>
+      </button>
+      {aberto && <div className="mt-0.5 space-y-0.5">{children}</div>}
+    </div>
+  )
+}
+
+/** Onde abre o menu de um botão do trilho: ao lado dele, sem passar da borda de cima nem da de baixo. */
+function posicaoAoLadoDoTrilho(ancora: DOMRect): React.CSSProperties {
+  const margem = 12
+  const altura = window.innerHeight
+  const left = ancora.right + 14
+  if (ancora.top < altura / 2) {
+    const top = Math.max(margem, ancora.top - 8)
+    return { left, top, maxHeight: altura - top - margem }
+  }
+  const bottom = Math.max(margem, altura - ancora.bottom - 8)
+  return { left, bottom, maxHeight: altura - bottom - margem }
+}
+
+/**
+ * Fecha o menu flutuante aberto ao clicar fora dele ou apertar Esc — com três exceções, pra não
+ * desmontar no meio do caminho o que foi aberto DE DENTRO dele:
+ *  - clique num botão que abre menu (data-nav-gatilho): ele mesmo alterna, senão fecharia e reabriria;
+ *  - clique no "⋯" de uma aba, que abre por portal fora do menu (data-menu-portal);
+ *  - qualquer janela aberta (Duplicar, Renomear, Editar visão…): ela vive dentro do item do menu, e
+ *    fechar o menu agora fecharia a janela junto. O Esc, nesse caso, é só da janela.
+ */
+function useFecharMenuFlutuante(ref: React.RefObject<HTMLElement>, open: boolean, onClose: () => void) {
+  React.useEffect(() => {
+    if (!open) return
+    const temJanelaAberta = () => document.querySelector('[aria-modal="true"]') !== null
+    const onMouseDown = (e: MouseEvent) => {
+      const alvo = e.target
+      if (!(alvo instanceof Element)) return
+      if (ref.current?.contains(alvo)) return
+      if (alvo.closest('[data-nav-gatilho], [data-menu-portal]')) return
+      if (temJanelaAberta()) return
+      onClose()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !temJanelaAberta()) onClose()
+    }
+    document.addEventListener('mousedown', onMouseDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [ref, open, onClose])
 }
 
 /** "..." de um item do menu Suporte — admin only. "Duplicar" cria uma segunda entrada no menu
@@ -1187,6 +1271,7 @@ function SidebarPageMenu({
       {open && coords && createPortal(
         <div
           ref={popRef}
+          data-menu-portal
           style={{ position: 'fixed', top: coords.top, left: coords.left }}
           className="z-50 w-44 rounded-lg border border-line bg-card p-1 shadow-xl"
         >

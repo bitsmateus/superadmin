@@ -256,15 +256,26 @@ html {
   }
 }
 
-/* Espaço que a barra do topo reserva pro botão flutuante do menu (4rem, o antigo pl-16). No iPhone deitado
-   o notch fica à esquerda e empurra o botão pra dentro (.left-safe-3) — sem somar a área segura aqui, o
-   botão passa por cima das migalhas.
-   Só até 1023px DE PROPÓSITO: no desktop o botão flutuante nem existe (a lateral é fixa) e quem manda é o
-   `lg:px-8` do Tailwind. Como esta regra está fora de @layer, ela ganharia do `lg:px-8` e empurraria a barra
-   do desktop 4rem pra dentro — por isso ela vive dentro do media query, que termina onde o `lg` começa. */
-@media (max-width: 1023px) {
-  .pl-menu {
-    padding-left: calc(env(safe-area-inset-left, 0px) + 4rem);
+/* Linha do menu no alto da tela (Sidebar, [data-menu-topo]). No celular/tablet ela fica PRESA no topo e mede
+   57px (6 + 44 do botão + 6 + 1 da borda) mais a área segura do iPhone; no desktop ela rola junto com a página.
+   O respiro e as margens laterais mudam por tamanho; a área segura é somada no próprio componente. */
+[data-menu-topo] {
+  --menu-topo-respiro: 6px;
+  --menu-topo-lado: 0.75rem;
+}
+@media (min-width: 1024px) {
+  [data-menu-topo] {
+    --menu-topo-respiro: 1rem;
+    --menu-topo-lado: 1.5rem;
+  }
+}
+/* Algo "sticky" que deve parar logo abaixo da linha do menu (ex.: as abas da ficha do cliente NX). */
+.topo-abaixo-do-menu {
+  top: calc(env(safe-area-inset-top, 0px) + 57px);
+}
+@media (min-width: 1024px) {
+  .topo-abaixo-do-menu {
+    top: 0;
   }
 }
 

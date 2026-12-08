@@ -25,7 +25,7 @@
   --vn-blur: blur(22px) saturate(150%);
   --vn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 30px 60px -30px rgba(0, 0, 0, 0.6);
   --vn-shadow-pop: 0 24px 60px -18px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.1);
-  --vn-r-card: 22px;
+  --vn-r-card: 20px;
   --vn-r-tile: 16px;
 
   /* O azul do painel (#4F8EF7 / #6BA0F9, o mesmo do tailwind.config.js). */
@@ -34,9 +34,16 @@
   --vn-on-accent: #ffffff;
 
   --vn-card: rgba(26, 31, 41, 0.72);
+  --vn-float: rgba(26, 31, 41, 0.82);
+  --vn-float-border: rgba(255, 255, 255, 0.1);
+  --vn-float-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.7);
+  --vn-card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -28px rgba(0, 0, 0, 0.7);
+  --vn-thead: rgba(255, 255, 255, 0.035);
+  --vn-title: #f3f6fb;
+  --vn-subtitle: rgba(240, 243, 248, 0.62);
   --vn-tablist-bg: rgba(255, 255, 255, 0.06);
-  --vn-tab-on-bg: rgba(240, 243, 248, 0.94);
-  --vn-tab-on-fg: #10141c;
+  --vn-tab-on-bg: rgb(79 142 247);
+  --vn-tab-on-fg: #ffffff;
   --vn-selection: rgba(79, 142, 247, 0.35);
   --vn-page-bg: #0d1017;
   --vn-page-image:
@@ -67,8 +74,8 @@
   --vn-shadow-pop: 0 24px 60px -18px rgba(20, 35, 70, 0.35), 0 2px 6px rgba(20, 35, 70, 0.08);
   --vn-card: rgba(255, 255, 255, 0.74);
   --vn-tablist-bg: rgba(16, 22, 34, 0.06);
-  --vn-tab-on-bg: #10141c;
-  --vn-tab-on-fg: #f5f7fb;
+  --vn-tab-on-bg: rgb(79 142 247);
+  --vn-tab-on-fg: #ffffff;
   --vn-selection: rgba(79, 142, 247, 0.3);
   --vn-page-bg: #ecf0f7;
   --vn-page-image:
@@ -96,10 +103,12 @@
    qualquer tela que ainda não tenha sido migrada. */
 [data-skin='novo'] .min-h-dvh.bg-bg,
 [data-skin='novo'] .min-h-screen.bg-bg { background: transparent; }
+/* Tela inteira pintada de cartão (ex.: quadros do Comercial): no visual novo o fundo da página aparece por trás,
+   e os cartões e tabelas de dentro é que ficam brancos — senão virava um painel branco colado no trilho do menu. */
+[data-skin='novo'] main .min-h-dvh.bg-card { background: transparent; }
 
 /* ---------- Vidro ---------- */
-[data-skin='novo'] .bg-surface,
-[data-skin='novo'] .bg-sidebar {
+[data-skin='novo'] .bg-surface {
   background-color: var(--vn-glass);
   -webkit-backdrop-filter: var(--vn-blur);
   backdrop-filter: var(--vn-blur);
@@ -137,44 +146,49 @@
 [data-skin='novo'] .shadow-glow { box-shadow: 0 0 0 1px rgba(79, 142, 247, 0.4), 0 8px 24px -8px rgba(79, 142, 247, 0.4); }
 [data-skin='novo'] .shadow-ringSoft { box-shadow: 0 0 0 4px rgba(79, 142, 247, 0.15); }
 
-/* ---------- Menu lateral vira um painel flutuante de vidro ----------
-   A gaveta agora é w-[260px] no celular e lg:w-[220px] no desktop: as duas classes entram nos seletores,
-   senão o painel de vidro sumia no telefone (o seletor aqui depende do NOME da classe). */
-[data-skin='novo'] aside.w-\[260px\],
-[data-skin='novo'] aside.w-\[220px\] {
-  top: 12px;
-  left: 12px;
-  height: calc(100dvh - 24px);
-  border: 1px solid var(--vn-rim);
-  border-radius: var(--vn-r-card);
-  box-shadow: var(--vn-shadow);
-  overflow: hidden;
+/* ---------- Menu: barra do topo, pílula dos grupos, trilho da esquerda e menus flutuantes ----------
+   (Sidebar.tsx). Pílula e trilho: branco com borda fina e sombra suave; menus flutuantes e a gaveta do
+   celular com fundo sólido, pra leitura. */
+[data-skin=novo] .menu-pilula,
+[data-skin=novo] .menu-trilho {
+  background: var(--vn-float);
+  border-color: var(--vn-float-border);
+  box-shadow: var(--vn-float-shadow);
 }
-@media (min-width: 1024px) {
-  [data-skin='novo'] main.lg\:pl-\[220px\] { padding-left: 244px; }
+[data-skin=novo] .menu-flutuante,
+[data-skin=novo] .menu-gaveta {
+  background: var(--vn-dialog);
+  border-color: var(--vn-float-border);
+  box-shadow: var(--vn-shadow-pop);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-[data-skin='novo'] aside.w-\[260px\] a,
-[data-skin='novo'] aside.w-\[260px\] button,
-[data-skin='novo'] aside.w-\[220px\] a,
-[data-skin='novo'] aside.w-\[220px\] button { border-radius: 999px; }
+[data-skin=novo] .menu-flutuante { border-radius: 18px; }
 
-/* ---------- Cabeçalho da página: barra de vidro solta ---------- */
-[data-skin='novo'] header.sticky.top-0 {
-  margin: 12px 12px 0;
-  border: 1px solid var(--vn-rim);
-  border-radius: var(--vn-r-card);
-  background: var(--vn-glass);
-  -webkit-backdrop-filter: var(--vn-blur);
-  backdrop-filter: var(--vn-blur);
-  box-shadow: var(--vn-shadow);
-  top: 12px;
+/* ---------- Cabeçalho da página: sem cartão, título grande ---------- */
+[data-skin=novo] [data-topbar] h1 { color: var(--vn-title); }
+[data-skin=novo] [data-topbar] [data-subtitulo] { color: var(--vn-subtitle); }
+
+/* ---------- Cartões: brancos (no claro), borda sutil e sombra bem suave ----------
+   Só os da página (dentro de <main>): janelas e gavetas abrem por portal fora dele e têm regra própria. */
+[data-skin=novo] main .bg-card.rounded-xl,
+[data-skin=novo] main .bg-card.rounded-2xl {
+  box-shadow: var(--vn-card-shadow);
 }
-[data-skin='novo'] header.sticky.top-0 h1 {
-  font-size: 1.5rem;
-  line-height: 1.15;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+
+/* ---------- Tabelas: cabeçalho cinza-claro (o 12px maiúsculo vem de ui/Table) ---------- */
+[data-skin=novo] main table > thead {
+  background-color: var(--vn-thead);
 }
+
+/* ---------- Botões secundários em pílula (ver ui/Button: classe btn) ---------- */
+[data-skin=novo] .btn { border-radius: 999px; }
+[data-skin=novo] .btn-secundario {
+  background-color: var(--vn-float);
+  border-color: var(--vn-float-border);
+  box-shadow: 0 1px 2px rgba(20, 35, 70, 0.05);
+}
+[data-skin=novo] .btn-secundario:hover { background-color: rgb(var(--elevate-rgb) / 0.06); }
 
 /* ---------- Abas em pílula ---------- */
 [data-skin='novo'] [role='tablist'] {
@@ -256,13 +270,20 @@
   --vn-dialog: #ffffff;
   --vn-dialog-card: #f5f7fc;
   --line: rgba(16, 22, 34, 0.12);
-  --vn-page-bg: #f1f4fa;
+  --vn-page-bg: #f1f4f9;
   --vn-page-image:
-    radial-gradient(1200px 520px at 78% -8%, rgba(79, 142, 247, 0.16), transparent 62%),
-    radial-gradient(900px 600px at 8% 0%, rgba(140, 120, 255, 0.08), transparent 60%),
-    linear-gradient(180deg, #f6f8fc 0%, #f1f4fa 45%, #edf1f8 100%);
-  --vn-card: rgba(255, 255, 255, 0.86);
+    radial-gradient(1100px 520px at 82% -10%, rgba(79, 142, 247, 0.12), transparent 62%),
+    radial-gradient(900px 600px at 0% 0%, rgba(120, 160, 255, 0.08), transparent 60%),
+    linear-gradient(180deg, #f5f7fb 0%, #f1f4f9 45%, #eef2f8 100%);
+  --vn-card: #ffffff;
   --vn-glass: rgba(255, 255, 255, 0.72);
+  --vn-float: #ffffff;
+  --vn-float-border: rgba(20, 33, 58, 0.09);
+  --vn-float-shadow: 0 10px 30px -18px rgba(20, 35, 70, 0.28), 0 1px 2px rgba(20, 35, 70, 0.04);
+  --vn-card-shadow: 0 1px 2px rgba(20, 35, 70, 0.04), 0 12px 32px -24px rgba(20, 35, 70, 0.22);
+  --vn-thead: #f5f7fb;
+  --vn-title: #14213a;
+  --vn-subtitle: #566175;
 }
 [data-skin='novo'] [role='dialog'].bg-card,
 [data-skin='novo'] [role='dialog'].bg-surface {

@@ -15,13 +15,14 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variants: Record<Variant, string> = {
   primary: 'btn-primary text-white',
+  // btn-secundario: no visual novo vira pílula branca com borda fina (styles/visualNovo.css).
   secondary:
-    'bg-elevate/[0.04] hover:bg-elevate/[0.08] text-foreground border border-line',
+    'btn-secundario bg-elevate/[0.04] hover:bg-elevate/[0.08] text-foreground border border-line',
   ghost: 'bg-transparent hover:bg-elevate/[0.05] text-foreground/80 hover:text-foreground',
   danger:
     'bg-danger/15 hover:bg-danger/25 text-danger border border-danger/30',
   outline:
-    'bg-transparent hover:bg-elevate/[0.04] text-foreground border border-line',
+    'btn-secundario bg-transparent hover:bg-elevate/[0.04] text-foreground border border-line',
 }
 
 const sizes: Record<Size, string> = {
@@ -50,7 +51,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          'inline-flex items-center justify-center font-medium select-none focus-ring',
+          // "btn": no visual novo todo botão vira pílula (styles/visualNovo.css).
+          'btn inline-flex items-center justify-center font-medium select-none focus-ring',
           'transition-all duration-150',
           'disabled:opacity-50 disabled:cursor-not-allowed',
           variants[variant],

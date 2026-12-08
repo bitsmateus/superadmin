@@ -26,13 +26,16 @@ const labels: Record<string, string> = {
   nps: 'NPS',
   followups: 'Follow-ups',
   'entregas-suporte': 'Entregas e comissão',
+  vendas: 'Financeiro',
+  contrato: 'Contratos',
+  pontos: 'Pontos',
 }
 
 export interface TopBarProps {
   rightSlot?: React.ReactNode
   title?: string
   subtitle?: string
-  /** Sobrescreve o tamanho padrão (text-base) do <h1> — ex.: "text-[36px]". */
+  /** Sobrescreve o tamanho/peso padrão do <h1> (34px, semibold) — ex.: "text-[36px]". */
   titleClassName?: string
   /** Fica ao lado do título (ex.: o seletor de abas do CRM ARTHUR | CRM IA LUIZA). */
   titleAddon?: React.ReactNode
@@ -67,43 +70,64 @@ export function TopBar({ rightSlot, title, subtitle, titleClassName, titleAddon,
     title ??
     (parts.length === 0 ? 'Início' : labels[parts[0]] ?? 'Página')
 
+  // As migalhas só aparecem em tela mais funda: "Grupo NX Digital > Página" não diz nada que o título já não diga.
+  const mostraMigalhas = computedCrumbs.length > 2
+
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-bg/85 backdrop-blur-md">
+    // Cabeçalho da página no estilo do menu novo: sem cartão, título grande e as ações à direita.
+    // Não fica mais preso no topo — rola junto com a página (o menu é que fica sempre à mão).
+    <header data-topbar className="px-4 pb-4 pt-3 sm:px-6 lg:px-8 lg:pb-6 lg:pt-3">
+      {mostraMigalhas && (
+        // As migalhas quebram em BLOCOS inteiros: sem o whitespace-nowrap, um nome comprido virava várias
+        // linhas empilhadas no iPhone, porque só o espaço entre palavras cedia.
+        <nav className={cn('mb-2 flex-wrap items-center gap-x-1 text-xs text-foreground/45', compacto ? 'hidden sm:flex' : 'flex')}>
+          {computedCrumbs.map((c, i) => (
+            <span key={i} className="flex items-center gap-1">
+              {i > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-foreground/25" />}
+              {c.to ? (
+                <Link
+                  to={c.to}
+                  className="whitespace-nowrap rounded px-1 hover:bg-elevate/[0.04] hover:text-foreground/70"
+                >
+                  {c.label}
+                </Link>
+              ) : (
+                <span className="whitespace-nowrap px-1 text-foreground/70">{c.label}</span>
+              )}
+            </span>
+          ))}
+        </nav>
+      )}
       {/* No celular, se as ações não couberem ao lado do título, descem pra uma segunda linha (antes vazavam da tela).
-          O compacto continua numa linha só: há páginas com abas grudadas logo abaixo dele (top-[57px]). */}
+          O compacto continua numa linha só, com título menor. */}
       <div
         className={cn(
-          'flex min-h-14 items-center justify-between gap-x-3 gap-y-1.5 py-1.5 pl-menu pr-4 sm:flex-nowrap sm:gap-4 lg:px-8',
+          'flex items-start justify-between gap-x-4 gap-y-3 sm:flex-nowrap',
           !compacto && 'flex-wrap',
+          compacto && 'max-sm:items-center',
         )}
       >
         <div className={cn('flex-1', compacto ? 'min-w-0' : 'min-w-[9rem] sm:min-w-0')}>
-          {/* As migalhas quebram em BLOCOS inteiros: sem o whitespace-nowrap, "Grupo NX Digital" virava três
-              linhas empilhadas no iPhone, porque só o espaço entre palavras cedia. */}
-          <nav className={cn('flex-wrap items-center gap-x-1 text-xs text-foreground/40', compacto ? 'hidden sm:flex' : 'flex')}>
-            {computedCrumbs.map((c, i) => (
-              <span key={i} className="flex items-center gap-1">
-                {i > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-foreground/25" />}
-                {c.to ? (
-                  <Link
-                    to={c.to}
-                    className="whitespace-nowrap rounded px-1 hover:bg-elevate/[0.04] hover:text-foreground/70"
-                  >
-                    {c.label}
-                  </Link>
-                ) : (
-                  <span className="whitespace-nowrap px-1 text-foreground/70">{c.label}</span>
-                )}
-              </span>
-            ))}
-          </nav>
-          {/* No celular/tablet o título não leva "…" (virava "Agen…" / "CRM LUIS AT…"): a linha quebra e o
-              subtítulo desce. No desktop (lg) fica como sempre foi: uma linha só, com truncate. */}
-          <div className={cn('mt-0.5 flex items-baseline gap-x-2 gap-y-1 max-lg:flex-wrap', titleAddon && 'lg:flex-wrap')}>
-            <h1 className={cn('text-foreground max-lg:break-words lg:truncate', titleClassName ?? 'text-base font-semibold')}>{heading}</h1>
+          {/* No celular/tablet o título não leva "…" (virava "Agen…" / "CRM LUIS AT…"): a linha quebra. No desktop
+              (lg) fica numa linha só, com truncate. */}
+          <div className={cn('flex items-center gap-x-3 gap-y-1 max-lg:flex-wrap', titleAddon && 'lg:flex-wrap')}>
+            <h1
+              className={cn(
+                'text-foreground max-lg:break-words lg:truncate',
+                titleClassName ??
+                  cn(
+                    'font-semibold leading-[1.05] tracking-tight lg:text-[34px]',
+                    compacto ? 'text-[22px] sm:text-[28px]' : 'text-[26px] sm:text-[30px]',
+                  ),
+              )}
+            >
+              {heading}
+            </h1>
             {titleAddon}
-            {subtitle && <span className={cn('text-xs text-foreground/40', compacto && 'hidden sm:inline')}>{subtitle}</span>}
           </div>
+          {subtitle && (
+            <p data-subtitulo className={cn('mt-2 text-sm text-foreground/55', compacto && 'hidden sm:block')}>{subtitle}</p>
+          )}
         </div>
         {rightSlot && <div className="max-w-full shrink-0">{rightSlot}</div>}
         {/* Sininho das notificações do comercial no topo de toda tela (só aparece pra quem recebe: Arthur e Luis). */}

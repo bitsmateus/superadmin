@@ -34,13 +34,12 @@ export const PAGINAS_FIXAS: PaginaDoSistema[] = [
   p('/dashboard-suporte', 'Dashboard Suporte', 'Suporte', 'dashboard', 'Indicadores e fila do suporte'),
   p('/tarefas', 'Tarefas', 'Suporte', 'tarefas', 'Tarefas e lembretes do suporte'),
   p('/pipeline', 'Pipeline', 'Suporte', 'pipeline', 'Clientes por etapa da implantação'),
-  p('/clients', 'Clientes', 'Suporte', 'clientes', 'Cadastro e ficha dos clientes'),
+  p('/clients', 'Clientes', 'Suporte', 'clientes', 'Clientes, tenants e canais'),
   p('/followups', 'Follow-ups', 'Suporte', 'followups', 'Follow-ups depois da entrega'),
   p('/entregas-suporte', 'Entregas e comissão', 'Suporte', 'gestao', 'Entregas do mês e comissão por suporte'),
   p('/agenda', 'Agenda', 'Suporte', 'agenda', 'Reuniões e compromissos'),
   p('/atendimento', 'Monitor de Atendimento', 'Suporte', 'atendimento', 'Tickets do atendimento e alertas'),
   p('/canais', 'Canais', 'Suporte', 'canais', 'Conexões de WhatsApp dos clientes'),
-  p('/tenants', 'Tenants', 'Suporte', 'tenants', 'Contas dos clientes na plataforma'),
   p('/comunicados', 'Comunicados', 'Suporte', 'comunicados', 'Novidades e avisos aos clientes'),
   p('/tickets', 'Tickets', 'Suporte', 'tickets', 'Chamados abertos pelos clientes'),
   p('/templates', 'Templates', 'Suporte', 'templates', 'Modelos de mensagem'),
@@ -132,9 +131,9 @@ const PREFERIDOS: Record<'atalhos' | 'acessoRapido', Record<AreaDaPessoa, string
     ambos: ['/pipeline', '/comercial/crm-arthur', '/agenda'],
   },
   acessoRapido: {
-    entrega: ['/dashboard-suporte', '/agenda', '/followups', '/atendimento', '/canais', '/tenants'],
+    entrega: ['/dashboard-suporte', '/agenda', '/followups', '/atendimento', '/canais', '/clients'],
     comercial: ['/comercial/novos_leads', '/comercial-dashboard-mensal', '/comercial-dashboard', '/agenda'],
-    ambos: ['/dashboard-suporte', '/clients', '/comercial/novos_leads', '/comercial-dashboard', '/followups', '/tenants'],
+    ambos: ['/dashboard-suporte', '/clients', '/comercial/novos_leads', '/comercial-dashboard', '/followups', '/canais'],
   },
 }
 

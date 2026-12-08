@@ -86,7 +86,7 @@ function typeLabel(type: string) {
   return TYPE_LABELS[type.toLowerCase()] ?? type
 }
 
-export function CanaisPage() {
+export function CanaisPage({ abas }: { abas?: React.ReactNode } = {}) {
   const { data, isLoading, isError, error, isFetching, refetch } = useNxChannels()
   const [view, setView] = React.useState<'canais' | 'relatorios'>(
     useSupportViewValue<'canais' | 'relatorios'>('view', 'canais'),
@@ -305,7 +305,9 @@ export function CanaisPage() {
         }
       />
 
-      <div className="px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      {abas}
+
+      <div className={cn('px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8', abas ? 'pt-3' : 'pt-4 sm:pt-6')}>
         <div className="mb-5 inline-flex rounded-xl border border-line bg-card p-1">
           <button
             type="button"

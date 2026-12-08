@@ -73,7 +73,6 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { LeadPage, LeadPageSection } from '@/types/leadBoard'
-import { ServerSwitcher } from './ServerSwitcher'
 import { ehDoSuporte } from '@/lib/doSuporte'
 import { caminhoComIdDaAba, slugDaAba } from '@/lib/enderecoDaAba'
 import { SinoDeNotificacoes } from '@/components/notificacoes/SinoDeNotificacoes'
@@ -90,8 +89,7 @@ const suporteItems = [
   { to: '/entregas-suporte', label: 'Entregas e comissão', icon: Wallet },
   { to: '/agenda', label: 'Agenda', icon: CalendarDays },
   { to: '/atendimento', label: 'Atendimento', icon: Headset },
-  { to: '/canais', label: 'Canais', icon: Radio },
-  { to: '/tenants', label: 'Tenants', icon: Building2 },
+  // Canais e Tenants viraram abas dentro de Clientes (pedido de 08/12) — ver ClientesHubPage.
   { to: '/comunicados', label: 'Comunicados', icon: Newspaper },
 ]
 
@@ -321,6 +319,8 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
       if (to === '/agenda') return acessoAAgenda(menuAllowed)
       if (to === '/comunicados') return menuAllowed.has('comunicados')
       if (to === '/atendimento') return menuAllowed.has('monitor_atendimento')
+      // Clientes junta Tenants e Canais: aparece com qualquer uma das três marcas.
+      if (to === '/clients') return ['clientes', 'tenants', 'canais'].some((k) => menuAllowed.has(k))
       // O grupo NX DIGITAL aparece se QUALQUER aba dele está liberada; cada aba, pela chave dela.
       if (to === '/clientesnxdigital') return [...menuAllowed].some((k) => k.startsWith('nxdigital_'))
       if (to === '/comercial-dashboard') return menuAllowed.has('comercial_dashboard')
@@ -350,9 +350,11 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
     const map = new Map<string, SupportPage[]>()
     for (const p of supportPages) {
       if (p.id === p.sourceKey) continue
-      const list = map.get(p.sourceKey) ?? []
+      // Cópias de Tenants e de Canais (que saíram do menu) ficam logo abaixo de Clientes.
+      const ondeFica = p.sourceKey === 'tenants' || p.sourceKey === 'canais' ? 'clientes' : p.sourceKey
+      const list = map.get(ondeFica) ?? []
       list.push(p)
-      map.set(p.sourceKey, list)
+      map.set(ondeFica, list)
     }
     return map
   }, [supportPages])
@@ -366,14 +368,11 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
   // Suporte na frente, e era preciso fechar toda vez. Quem quiser ver o grupo clica nele, e ele
   // fica assim até mandar o contrário.
   const [comercialOpen, setComercialOpen] = useGrupoAberto('comercial')
-  const [demandasOpen, setDemandasOpen] = useGrupoAberto('demandas')
   const [financeiroOpen, setFinanceiroOpen] = useGrupoAberto('financeiro')
   const [suporteOpen, setSuporteOpen] = useGrupoAberto('suporte')
   const [clientesNxOpen, setClientesNxOpen] = useGrupoAberto('clientes-nx')
   const [newPageOpen, setNewPageOpen] = React.useState(false)
   const [pagesArchiveOpen, setPagesArchiveOpen] = React.useState(false)
-  const [newDemandaPageOpen, setNewDemandaPageOpen] = React.useState(false)
-  const [demandaArchiveOpen, setDemandaArchiveOpen] = React.useState(false)
 
   const leadPages = useLeadPages()
   const suporte = withDuplicates(
@@ -404,22 +403,22 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
   // agenda que aparece em Suporte (mesma rota /agenda) — só um segundo atalho até ela; quem abre
   // por aqui enxerga só as reuniões "comercial" (ver separação por área dentro de AgendaPage).
   // Cada atalho só entra com a marca dele: o Dashboard Comercial e a Agenda não vêm "de brinde" com as abas.
-  const comercialItems = visibleComercialItems.length
-    ? [
-        ...(canSee('/comercial-dashboard') ? [{ to: '/comercial-dashboard', label: 'Dashboard Comercial', icon: LayoutDashboard }] : []),
-        // A Agenda saiu do grupo Comercial (pedido de 12/11): continua em Suporte, na mesma rota /agenda.
-        ...visibleComercialItems,
-      ]
-    : []
-  // Demandas: mesma infra de lead_pages/lead_boards do Comercial (ver lead_pages.section), só num
-  // menu lateral separado — cada aba é um "pipe" de entregas por cliente, não um funil de vendas.
-  // Reaproveita a mesma trava de acesso do Comercial (canSee('/comercial')) de propósito: ainda
-  // não existe uma chave de permissão própria pra Demandas.
+  // Abas de Demandas (CRM IAN, Mateus…): mesma infra de lead_pages/lead_boards do Comercial (ver lead_pages.section).
+  // O grupo "Demandas" saiu do menu (pedido de 08/12): essas abas aparecem dentro de Comercial, no fim, e seguem
+  // abrindo em /demandas/<id> com tudo igual. Mesma trava de acesso do Comercial (canSee('/comercial')).
   const demandasItems = canSee('/comercial')
     ? leadPages
         // As que moram no Pipeline do Suporte (CRM do Jean/João) aparecem lá, como sub-aba, e não aqui.
         .filter((p) => p.section === 'demandas' && !p.noPipeline)
         .map((p) => ({ to: `/demandas/${p.id}`, label: p.name, icon: ListTodo }))
+    : []
+  const comercialItems = visibleComercialItems.length || demandasItems.length
+    ? [
+        ...(canSee('/comercial-dashboard') ? [{ to: '/comercial-dashboard', label: 'Dashboard Comercial', icon: LayoutDashboard }] : []),
+        // A Agenda saiu do grupo Comercial (pedido de 12/11): continua em Suporte, na mesma rota /agenda.
+        ...visibleComercialItems,
+        ...demandasItems,
+      ]
     : []
   const hasVendasBoard = leadBoards.some((b) => b.isVendas)
   const hasContratoBoard = leadBoards.some((b) => b.isContrato)
@@ -434,7 +433,6 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
   // Cada grupo já sai na ordem que ESSA pessoa montou arrastando (ver useMenuArrastavel).
   const suporteOrdenado = ordenar('suporte', suporte)
   const comercialOrdenado = ordenar('comercial', comercialItems)
-  const demandasOrdenado = ordenar('demandas', demandasItems)
   const financeiroOrdenado = ordenar('financeiro', visibleFinanceiroItems)
 
   // Numa cópia a URL é /visao/<id>, que não diz nada sobre qual grupo do menu destacar/abrir —
@@ -491,7 +489,6 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
     () => [
       ...suporteOrdenado,
       ...comercialOrdenado,
-      ...demandasOrdenado,
       ...financeiroOrdenado,
       ...secundariosOrdenados,
       ...arquivadosOrdenados,
@@ -499,7 +496,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
       ...SUB_ABAS_CLIENTES_NX.filter((sub) => canSee(sub.to)).map((sub) => ({ ...sub, label: `${sub.label} · NX` })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [suporteOrdenado, comercialOrdenado, demandasOrdenado, financeiroOrdenado, secundariosOrdenados, arquivadosOrdenados, profile?.menuAccess, profile?.role],
+    [suporteOrdenado, comercialOrdenado, financeiroOrdenado, secundariosOrdenados, arquivadosOrdenados, profile?.menuAccess, profile?.role],
   )
   const pinnedKeys = profile?.pinnedMenu ?? []
   const pinnedNaOrdemDoPin = React.useMemo(() => {
@@ -701,14 +698,14 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
         )}
 
         {/* Comercial — grupo expansível com subpáginas */}
-        {visibleComercialItems.length > 0 && (
+        {comercialItems.length > 0 && (
         <>
         <button
           type="button"
           onClick={() => setComercialOpen((o) => !o)}
           className={cn(
             'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
-            location.pathname.startsWith('/comercial')
+            location.pathname.startsWith('/comercial') || location.pathname.startsWith('/demandas')
               ? 'text-foreground'
               : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
           )}
@@ -716,7 +713,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           <Briefcase
             className={cn(
               'h-4 w-4 shrink-0',
-              location.pathname.startsWith('/comercial')
+              location.pathname.startsWith('/comercial') || location.pathname.startsWith('/demandas')
                 ? 'text-accent'
                 : 'text-foreground/50 group-hover:text-foreground/75',
             )}
@@ -782,106 +779,6 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
                 </NavLink>
               )
             })}
-          </>
-        )}
-        </>
-        )}
-
-        {/* Demandas — pipes/quadros por cliente, mesma infra do Comercial (lead_pages.section) */}
-        {(demandasItems.length > 0 || isAdmin) && canSee('/comercial') && (
-        <>
-        <button
-          type="button"
-          onClick={() => setDemandasOpen((o) => !o)}
-          className={cn(
-            'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
-            location.pathname.startsWith('/demandas')
-              ? 'text-foreground'
-              : 'text-foreground/55 hover:bg-elevate/[0.03] hover:text-foreground/90',
-          )}
-        >
-          <ListTodo
-            className={cn(
-              'h-4 w-4 shrink-0',
-              location.pathname.startsWith('/demandas')
-                ? 'text-accent'
-                : 'text-foreground/50 group-hover:text-foreground/75',
-            )}
-          />
-          <span>Demandas</span>
-          {isAdmin && (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={(e) => { e.stopPropagation(); setNewDemandaPageOpen(true) }}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setNewDemandaPageOpen(true) } }}
-              title="Nova aba"
-              className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-foreground/35 hover:bg-elevate/[0.06] hover:text-foreground/70"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </span>
-          )}
-          <ChevronDown
-            className={cn(
-              'h-3.5 w-3.5 shrink-0 transition-transform',
-              demandasOpen ? '' : '-rotate-90',
-              isAdmin ? '' : 'ml-auto',
-            )}
-          />
-        </button>
-        {demandasOpen && (
-          <>
-            {demandasOrdenado.map((item) => {
-              const { to, label, icon: Icon } = item
-              const drag = arrastar('demandas', demandasOrdenado, item)
-              return (
-                <NavLink
-                  key={to}
-                  to={to}
-                  onClick={closeOnMobile}
-                  {...drag.handlers}
-                  className={({ isActive }) =>
-                    cn(
-                      'group flex items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm transition-colors',
-                      isActive
-                        ? 'bg-elevate/[0.05] text-foreground'
-                        : 'text-foreground/45 hover:bg-elevate/[0.03] hover:text-foreground/80',
-                      drag.classe,
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <Icon
-                        className={cn(
-                          'h-4 w-4 shrink-0',
-                          isActive ? 'text-accent' : 'text-foreground/40 group-hover:text-foreground/70',
-                        )}
-                      />
-                      <span className="truncate">{label}</span>
-                      <PinToggle
-                        pinned={isPinned(chaveDoItem(item))}
-                        onToggle={() => togglePin(chaveDoItem(item))}
-                        className="ml-auto"
-                      />
-                    </>
-                  )}
-                </NavLink>
-              )
-            })}
-            {demandasItems.length === 0 && (
-              <p className="px-3 py-2 pl-5 text-xs text-foreground/35">Nenhuma aba ainda — use o + pra criar.</p>
-            )}
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setDemandaArchiveOpen(true)}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 pl-5 text-sm text-foreground/45 transition-colors hover:bg-elevate/[0.03] hover:text-foreground/80"
-              >
-                <Archive className="h-4 w-4 shrink-0 text-foreground/40" />
-                <span>Abas arquivadas</span>
-              </button>
-            )}
           </>
         )}
         </>
@@ -1178,10 +1075,6 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
       </nav>
 
       <div className="border-t border-line p-3 space-y-1">
-        <div className="mb-2">
-          <ServerSwitcher />
-        </div>
-
         {/* Usuário */}
         <div className="flex items-center gap-2 rounded-lg px-2 py-1.5">
           <div className="grid h-7 w-7 place-items-center rounded-full bg-elevate/[0.05] text-foreground/70 ring-1 ring-line">
@@ -1235,13 +1128,6 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
         onCreated={(id) => { navigate(`/comercial/${id}`); closeOnMobile() }}
       />
       <ArchivedComercialPagesModal open={pagesArchiveOpen} onClose={() => setPagesArchiveOpen(false)} section="comercial" />
-      <NewComercialPageModal
-        open={newDemandaPageOpen}
-        onClose={() => setNewDemandaPageOpen(false)}
-        onCreated={(id) => { navigate(`/demandas/${id}`); closeOnMobile() }}
-        section="demandas"
-      />
-      <ArchivedComercialPagesModal open={demandaArchiveOpen} onClose={() => setDemandaArchiveOpen(false)} section="demandas" />
       <ArchivedSupportPagesModal open={supportArchiveOpen} onClose={() => setSupportArchiveOpen(false)} />
     </aside>
   )
@@ -1894,7 +1780,8 @@ function ArchivedComercialPagesModal({
     if (!open) return
     setLoading(true)
     leadPagesService.getArchived()
-      .then((all) => setPages(all.filter((p) => p.section === section)))
+      // Sem o grupo Demandas no menu, as abas arquivadas de lá (fora as do Pipeline do suporte) aparecem junto com as do Comercial.
+      .then((all) => setPages(all.filter((p) => p.section === section || (section === 'comercial' && p.section === 'demandas' && !p.noPipeline))))
       .catch((err) => toast.error('Falha ao carregar abas arquivadas: ' + (err as Error).message))
       .finally(() => setLoading(false))
   }, [open, section])

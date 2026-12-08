@@ -1,18 +1,15 @@
-﻿import * as React from 'react'
-import { createPortal } from 'react-dom'
+import * as React from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   Building2,
   Edit3,
   ExternalLink,
-  MoreHorizontal,
   PlusCircle,
   Search,
   Trash2,
   UserPlus,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { TopBar } from '@/components/layout/TopBar'
 import { useSupportViewValue, useSupportViewText } from '@/components/support/SupportViewContext'
 import { ServerFilter } from '@/components/layout/ServerFilter'
@@ -20,22 +17,15 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
-import { Modal } from '@/components/ui/Modal'
 import { Table, THead, TBody, TR, TH, TD } from '@/components/ui/Table'
 import { SkeletonRow } from '@/components/ui/Skeleton'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { OnboardingWizard } from '@/components/tenants/OnboardingWizard'
-import { TenantForm, TenantFormValues } from '@/components/tenants/TenantForm'
+import { MenuDaLinha, useAcoesDoTenant } from '@/components/tenants/AcoesDoTenant'
 import { TenantImportModal } from '@/components/tenants/TenantImportModal'
-import {
-  TaggedTenant,
-  useAllTenants,
-  useDeleteTenantApi,
-  useUpdateTenant,
-} from '@/hooks/useTenants'
-import { getServerById, useAuthStore } from '@/store/authStore'
+import { useAllTenants } from '@/hooks/useTenants'
+import { useAuthStore } from '@/store/authStore'
 import { useServerFilter } from '@/hooks/useServerFilter'
-import { useOutsideClose } from '@/hooks/useOutsideClose'
 import { useAuth } from '@/hooks/useAuth'
 import { canDeleteClient } from '@/services/supabase'
 import { extractErrorMessage } from '@/api/client'
@@ -43,8 +33,6 @@ import { asText, formatDateShort, isTenantActive } from '@/lib/utils'
 
 export function TenantsPage() {
   const tenantsQ = useAllTenants()
-  const updateMut = useUpdateTenant()
-  const deleteMut = useDeleteTenantApi()
   const { profile } = useAuth()
   const canDelete = canDeleteClient(profile?.role)
   const enabledServers = useAuthStore((s) => s.servers.filter((x) => x.enabled))
@@ -56,20 +44,7 @@ export function TenantsPage() {
     useSupportViewValue<'all' | 'active' | 'inactive'>('statusFilter', 'all'),
   )
   const { selected: serverFilter, setSelected: setServerFilter } = useServerFilter()
-  const [editing, setEditing] = React.useState<TaggedTenant | null>(null)
-  const [deleting, setDeleting] = React.useState<TaggedTenant | null>(null)
-
-  const openServerLogin = (t: TaggedTenant) => {
-    const server = getServerById(t._serverId)
-    if (!server?.loginUrl) {
-      toast.error('URL de login do servidor não configurada')
-      return
-    }
-    const opened = window.open(server.loginUrl, '_blank', 'noopener,noreferrer')
-    if (!opened) {
-      toast.error('Pop-up bloqueado — libere para abrir o sistema')
-    }
-  }
+  const acoes = useAcoesDoTenant()
 
   const filtered = React.useMemo(() => {
     const list = tenantsQ.data
@@ -94,49 +69,6 @@ export function TenantsPage() {
       return true
     })
   }, [tenantsQ.data, search, statusFilter, serverFilter])
-
-  const onEditSubmit = async (values: TenantFormValues) => {
-    if (!editing) return
-    const server = getServerById(editing._serverId)
-    if (!server) {
-      toast.error('Servidor da linha não encontrado em Configurações')
-      return
-    }
-    try {
-      await updateMut.mutateAsync({
-        server,
-        payload: { id: editing.id, ...values },
-      })
-      toast.success('Tenant atualizado')
-      setEditing(null)
-    } catch (err) {
-      toast.error(extractErrorMessage(err))
-    }
-  }
-
-  const onConfirmDelete = async () => {
-    if (!deleting) return
-    const server = getServerById(deleting._serverId)
-    if (!server) {
-      toast.error('Servidor da linha não encontrado em Configurações')
-      return
-    }
-    try {
-      await deleteMut.mutateAsync({
-        server,
-        payload: {
-          id: deleting.id,
-          tenant_id: deleting.id,
-          tenant: deleting.id,
-          apiId: typeof deleting.apiId === 'string' ? deleting.apiId : undefined,
-        },
-      })
-      toast.success(`"${asText(deleting.name, 'Tenant')}" excluído`)
-      setDeleting(null)
-    } catch (err) {
-      toast.error(extractErrorMessage(err))
-    }
-  }
 
   const subtitle = tenantsQ.data.length
     ? `${tenantsQ.data.length} tenant(s) em ${enabledServers.length} servidor(es)`
@@ -309,18 +241,19 @@ export function TenantsPage() {
                         <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
-                            onClick={() => openServerLogin(t)}
+                            onClick={() => acoes.abrirSistema(t)}
                             className="inline-flex items-center gap-1.5 rounded-md bg-accent/10 px-2.5 py-2.5 text-xs font-medium text-accent ring-1 ring-accent/20 hover:bg-accent/20 hover:ring-accent/40 transition-colors lg:py-1"
                             aria-label={`Acessar ${asText(t.name)}`}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                             Acessar
                           </button>
-                          <TenantRowActions
-                            tenant={t}
-                            canDelete={canDelete}
-                            onEdit={() => setEditing(t)}
-                            onDelete={() => setDeleting(t)}
+                          <MenuDaLinha
+                            itens={[
+                              { rotulo: 'Ver detalhes', icone: ArrowRight, to: `/tenants/${t._serverId}/${t.id}` },
+                              { rotulo: 'Editar', icone: Edit3, onClick: () => acoes.editar(t) },
+                              ...(canDelete ? ['separador' as const, { rotulo: 'Excluir', icone: Trash2, onClick: () => acoes.excluir(t), perigo: true }] : []),
+                            ]}
                           />
                         </div>
                       </TD>
@@ -345,147 +278,7 @@ export function TenantsPage() {
         tenants={tenantsQ.data}
       />
 
-      <Modal
-        open={!!editing}
-        onClose={() => setEditing(null)}
-        title={`Editar tenant${editing ? ` · ${asText(editing._serverName)}` : ''}`}
-        description="Atualize os dados do tenant no servidor de origem."
-        size="lg"
-      >
-        {editing && (
-          <TenantForm
-            initialTenant={editing}
-            submitLabel="Salvar"
-            onCancel={() => setEditing(null)}
-            onSubmit={onEditSubmit}
-            loading={updateMut.isPending}
-          />
-        )}
-      </Modal>
-
-      <Modal
-        open={!!deleting}
-        onClose={() => setDeleting(null)}
-        title="Excluir tenant"
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setDeleting(null)}>
-              Cancelar
-            </Button>
-            <Button
-              variant="danger"
-              onClick={onConfirmDelete}
-              loading={deleteMut.isPending}
-            >
-              Excluir
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-foreground/70">
-          Excluir{' '}
-          <span className="font-semibold text-foreground">
-            {asText(deleting?.name)}
-          </span>{' '}
-          do servidor{' '}
-          <span className="font-semibold text-accent">
-            {asText(deleting?._serverName)}
-          </span>
-          ? Esta ação chama{' '}
-          <code className="rounded bg-elevate/[0.06] px-1.5 py-0.5 text-[11px] text-foreground/80">
-            /tenantDeleteApi
-          </code>{' '}
-          e não pode ser desfeita.
-        </p>
-      </Modal>
+      {acoes.modais}
     </>
-  )
-}
-
-/** Menu de ações (⋯) de uma linha — em portal com posição calculada (fixed), não mais
- * `position: absolute` dentro da linha. A tabela usa `overflow-hidden` (pros cantos
- * arredondados), então um dropdown posicionado ali dentro ficava cortado/invisível na última
- * linha visível — sobretudo com poucos resultados, tipo uma busca que acha 1 tenant só. O
- * botão só ABRE (nunca fecha no próprio clique, mesmo padrão do AgendamentoField): fechar de
- * novo clicando nele já é coberto pelo useOutsideClose, que dispara no mousedown antes do
- * onClick — tentar fazer o botão também fechar entraria em corrida com isso. */
-function TenantRowActions({
-  tenant,
-  canDelete,
-  onEdit,
-  onDelete,
-}: {
-  tenant: TaggedTenant
-  canDelete: boolean
-  onEdit: () => void
-  onDelete: () => void
-}) {
-  const [open, setOpen] = React.useState(false)
-  const [coords, setCoords] = React.useState<{ top: number; right: number } | null>(null)
-  const btnRef = React.useRef<HTMLButtonElement>(null)
-  const menuRef = React.useRef<HTMLDivElement>(null)
-  useOutsideClose(menuRef, open, () => setOpen(false))
-
-  const openMenu = () => {
-    const rect = btnRef.current?.getBoundingClientRect()
-    if (rect) setCoords({ top: rect.bottom + 4, right: window.innerWidth - rect.right })
-    setOpen(true)
-  }
-
-  return (
-    <div className="relative inline-block text-left">
-      <button
-        ref={btnRef}
-        type="button"
-        aria-label="Ações"
-        onClick={openMenu}
-        className="rounded-md p-2.5 text-foreground/55 hover:bg-elevate/[0.06] hover:text-foreground lg:p-1.5"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open && coords && createPortal(
-        <div
-          ref={menuRef}
-          style={{ position: 'fixed', top: coords.top, right: coords.right }}
-          className="z-50 w-44 rounded-lg border border-line bg-card shadow-xl animate-fade-in"
-        >
-          <Link
-            to={`/tenants/${tenant._serverId}/${tenant.id}`}
-            className="flex items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:bg-elevate/[0.05]"
-            onClick={() => setOpen(false)}
-          >
-            <ArrowRight className="h-3.5 w-3.5" />
-            Ver detalhes
-          </Link>
-          <button
-            onClick={() => {
-              setOpen(false)
-              onEdit()
-            }}
-            className="flex w-full items-center gap-2 px-3 py-2 text-sm text-foreground/80 hover:bg-elevate/[0.05]"
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-            Editar
-          </button>
-          {canDelete && (
-            <>
-              <div className="my-1 border-t border-line" />
-              <button
-                onClick={() => {
-                  setOpen(false)
-                  onDelete()
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-sm text-danger hover:bg-danger/10"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Excluir
-              </button>
-            </>
-          )}
-        </div>,
-        document.body,
-      )}
-    </div>
   )
 }

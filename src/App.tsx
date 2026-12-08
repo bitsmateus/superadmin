@@ -1,4 +1,4 @@
-﻿import * as React from 'react'
+import * as React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
 import { PageFallback } from './components/layout/PageFallback'
@@ -13,9 +13,6 @@ const DashboardPage = React.lazy(() =>
 const InicioPage = React.lazy(() =>
   import('./pages/InicioPage').then((m) => ({ default: m.InicioPage })),
 )
-const TenantsPage = React.lazy(() =>
-  import('./pages/TenantsPage').then((m) => ({ default: m.TenantsPage })),
-)
 const TenantDetailPage = React.lazy(() =>
   import('./pages/TenantDetailPage').then((m) => ({ default: m.TenantDetailPage })),
 )
@@ -25,8 +22,9 @@ const UsersPage = React.lazy(() =>
 const SettingsPage = React.lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 )
-const ClientsPage = React.lazy(() =>
-  import('./pages/ClientsPage').then((m) => ({ default: m.ClientsPage })),
+// Clientes, Tenants e Canais numa tela só (abas); /tenants e /canais redirecionam pra cá.
+const ClientesHubPage = React.lazy(() =>
+  import('./pages/ClientesHubPage').then((m) => ({ default: m.ClientesHubPage })),
 )
 const PipelinePage = React.lazy(() =>
   import('./pages/PipelinePage').then((m) => ({ default: m.PipelinePage })),
@@ -36,9 +34,6 @@ const ArchivedClientsPage = React.lazy(() =>
 )
 const MonitorAtendimentoPage = React.lazy(() =>
   import('./pages/MonitorAtendimentoPage').then((m) => ({ default: m.MonitorAtendimentoPage })),
-)
-const CanaisPage = React.lazy(() =>
-  import('./pages/CanaisPage').then((m) => ({ default: m.CanaisPage })),
 )
 const ComercialPage = React.lazy(() =>
   import('./pages/ComercialPage').then((m) => ({ default: m.ComercialPage })),
@@ -288,7 +283,7 @@ export default function App() {
           <Route path="/dashboard-suporte" element={<DashboardPage />} />
           <Route path="/pipeline" element={<PipelinePage />} />
           <Route path="/pipeline/crm/:pageId" element={<ComercialPage />} />
-          <Route path="/canais" element={<CanaisPage />} />
+          <Route path="/canais" element={<Navigate to="/clients?aba=canais" replace />} />
           <Route path="/atendimento" element={<MonitorAtendimentoPage />} />
           <Route path="/comunicados" element={<ComunicadosPage />} />
           <Route path="/comercial" element={<Navigate to="/comercial/novos_leads" replace />} />
@@ -345,9 +340,9 @@ export default function App() {
           <Route path="/tarefas" element={<SupportWorkspacePage />} />
           {/* Uma cópia do menu Suporte tem rota só dela — ver SupportViewPage. */}
           <Route path="/visao/:pageId" element={<SupportViewPage />} />
-          <Route path="/clients" element={<ClientsPage />} />
+          <Route path="/clients" element={<ClientesHubPage />} />
           <Route path="/arquivados" element={<ArchivedClientsPage />} />
-          <Route path="/tenants" element={<TenantsPage />} />
+          <Route path="/tenants" element={<Navigate to="/clients" replace />} />
           <Route path="/tenants/:serverId/:id" element={<TenantDetailPage />} />
           <Route path="/gestao" element={<FinancePage />} />
           <Route path="/financeiro" element={<Navigate to="/gestao" replace />} />

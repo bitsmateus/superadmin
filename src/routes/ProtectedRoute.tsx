@@ -39,6 +39,8 @@ export function liberadoParaRestrito(path: string, c: Contexto): boolean | 'carr
   // CRM do suporte dentro do Pipeline (aba de Demandas): vale a aba liberada, como em /demandas/:id.
   const crm = path.match(/^\/pipeline\/crm\/([^/]+)\/?$/)
   if (crm) return c.pagesBooted ? c.pages.some((p) => p.id === crm[1]) : 'carregando'
+  // Clientes, Tenants e Canais viraram uma tela só (/clients, com abas): qualquer uma das três marcas abre.
+  if (casa(path, '/clients')) return ['clientes', 'tenants', 'canais'].some((k) => c.allowed.has(k))
   const item = MENU_ACCESS_ITEMS
     .filter((i) => i.path !== '/' && casa(path, i.path))
     .sort((a, b) => b.path.length - a.path.length)[0]

@@ -1,4 +1,4 @@
-﻿import * as React from 'react'
+import * as React from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -169,7 +169,7 @@ export function TenantDetailPage() {
             title="Tenant não encontrado"
             description={extractErrorMessage(tenantQ.error, 'O tenant solicitado não existe ou foi removido.')}
             action={
-              <Button onClick={() => navigate('/tenants')} variant="secondary" leftIcon={<ArrowLeft className="h-4 w-4" />}>
+              <Button onClick={() => navigate('/clients')} variant="secondary" leftIcon={<ArrowLeft className="h-4 w-4" />}>
                 Voltar para Tenants
               </Button>
             }
@@ -189,7 +189,7 @@ export function TenantDetailPage() {
       <TopBar
         breadcrumbs={[
           { label: 'Grupo NX Digital', to: '/' },
-          { label: 'Tenants', to: '/tenants' },
+          { label: 'Clientes', to: '/clients' },
           { label: asText(tenant.name, 'Tenant') },
         ]}
         title={asText(tenant.name, 'Tenant')}
@@ -197,7 +197,7 @@ export function TenantDetailPage() {
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"
-              onClick={() => navigate('/tenants')}
+              onClick={() => navigate('/clients')}
               leftIcon={<ArrowLeft className="h-4 w-4" />}
               aria-label="Voltar"
             >

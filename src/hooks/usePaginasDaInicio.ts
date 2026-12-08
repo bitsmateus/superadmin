@@ -8,7 +8,6 @@ import { liberadoParaRestrito, type Contexto } from '@/routes/ProtectedRoute'
 import { MENU_KEY_BY_PATH } from '@/constants/menuAccess'
 import { canSeeFinancials } from '@/services/supabase'
 import { abaDeFora } from '@/lib/abasJuntas'
-import { ehDoSuporte } from '@/lib/doSuporte'
 import { catalogoDePaginas, paginaDoEndereco, registrarRecente, type PaginaDoSistema } from '@/lib/paginasDaInicio'
 
 const ehDoFinanceiro = (to: string) =>
@@ -37,7 +36,6 @@ export function usePaginasDoUsuario(): PaginaDoSistema[] {
     const temContrato = boards.some((b) => b.isContrato)
     const podeAbrir = (to: string) => {
       if (ehDoFinanceiro(to) && !financeiro) return false
-      if (to === '/entregas-suporte' && !financeiro && !ehDoSuporte(profile.name, pages)) return false
       if (to === '/gestao/vendas' && !temVendas) return false
       if (to === '/gestao/contrato' && !temContrato) return false
       const chave = MENU_KEY_BY_PATH[to]

@@ -26,7 +26,8 @@ import { cn, initials } from '@/lib/utils'
  */
 
 const ROLE_LABEL: Record<CommissionRole, string> = { sdr: 'SDR', suporte: 'Suporte' }
-const TOTAL_NAMES = ['Luis', 'Jean', 'Arthur', 'Joao']
+// Arthur saiu (suspenso, 08/12): só aparece no Total por pessoa se tiver comissão lançada no período (entra como extra).
+const TOTAL_NAMES = ['Luis', 'Jean', 'Joao']
 
 /** Comissão de quem FECHA a venda que veio do funil de outro SDR — valor escalonado por volume do
  * mês, lançado sozinho pelo servidor (ver leadBoards.ts). Fica numa tabela à parte pra não

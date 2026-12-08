@@ -6,7 +6,6 @@ import { useLeadPages, useLeadPagesBooted } from '@/hooks/useLeadPages'
 import { useSupportPages, useSupportPagesBooted } from '@/hooks/useSupportPages'
 import { MENU_ACCESS_ITEMS, acessoAAgenda } from '@/constants/menuAccess'
 import { canSeeFinancials } from '@/services/supabase'
-import { ehDoSuporte } from '@/lib/doSuporte'
 import { abaDoSlug } from '@/lib/enderecoDaAba'
 import type { LeadBoard, LeadPage } from '@/types/leadBoard'
 import type { SupportPage } from '@/services/supportPages'
@@ -41,6 +40,8 @@ export function liberadoParaRestrito(path: string, c: Contexto): boolean | 'carr
   if (crm) return c.pagesBooted ? c.pages.some((p) => p.id === crm[1]) : 'carregando'
   // Clientes, Tenants e Canais viraram uma tela só (/clients, com abas): qualquer uma das três marcas abre.
   if (casa(path, '/clients')) return ['clientes', 'tenants', 'canais'].some((k) => c.allowed.has(k))
+  // Follow-ups e Comunicados também viraram uma tela só (/followups, com abas).
+  if (casa(path, '/followups')) return ['followups', 'comunicados'].some((k) => c.allowed.has(k))
   const item = MENU_ACCESS_ITEMS
     .filter((i) => i.path !== '/' && casa(path, i.path))
     .sort((a, b) => b.path.length - a.path.length)[0]
@@ -71,9 +72,6 @@ export function liberadoParaRestrito(path: string, c: Contexto): boolean | 'carr
     const origem = c.supportPages.find((p) => p.id === visao[1])?.sourceKey
     return !!origem && (origem === 'agenda' ? acessoAAgenda(c.allowed) : c.allowed.has(origem))
   }
-
-  // Entregas e comissão: quem é do suporte (tem CRM próprio no Pipeline) vê a própria.
-  if (casa(path, '/entregas-suporte')) return c.pagesBooted ? ehDoSuporte(c.nome, c.pages) : 'carregando'
 
   // Todo o resto (Equipe, Auditoria, Conhecimento, Tráfego, Comando, Financeiro, Performance, NPS, relatórios…)
   // não tem marca: é de admin/gestão, e quem é restrito não abre.

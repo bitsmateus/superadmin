@@ -45,6 +45,16 @@ type Periodo = 'mes_atual' | 'mes_passado' | 'personalizado'
 /** Quem pode aparecer como SDR ou como quem fechou a venda. Jean e Joao entram porque também
  * fecham venda (as que nascem no Suporte, depois da entrega). */
 const QUEM_FECHA = ['Arthur', 'Luis', 'Jean', 'Joao', 'Ian', 'Mateus']
+/** Dia (AAAA-MM-DD) em que a pessoa saiu do time (Arthur: suspenso, pedido de 08/12). Do mês dela em diante não
+ * aparece mais no Resumo por SDR, no filtro de SDR nem no "Quem fechou" — a não ser que tenha venda no período
+ * (ou já esteja marcada na venda), pra nenhuma informação sumir. Meses anteriores seguem como eram. */
+const SAIU_DO_TIME_EM: Record<string, string> = { Arthur: '2026-12-01' }
+/** Está no time num período que começa em `desde` (AAAA-MM-DD)? Sem `desde`, vale o dia de hoje. */
+function estaNoTime(nome: string, desde?: string): boolean {
+  const saiu = SAIU_DO_TIME_EM[nome]
+  if (!saiu) return true
+  return (desde ?? new Date().toISOString().slice(0, 10)) < saiu
+}
 
 function isoDay(d: Date): string {
   return d.toISOString().slice(0, 10)
@@ -234,11 +244,15 @@ export function VendasView({ pageId }: { pageId: string }) {
       .sort((a, b) => (a.fechamento || a.createdAt).localeCompare(b.fechamento || b.createdAt))
   }, [rows, from, to, sdrFiltro])
 
-  /** Nomes pro filtro: os da equipe + qualquer SDR que apareça nas vendas (nome antigo, importado). */
+  /** Nomes pro filtro: os da equipe + qualquer SDR que apareça nas vendas (nome antigo, importado). Quem saiu do
+   * time só entra se tiver venda no período (ou já estiver escolhido no filtro). */
   const sdrsDisponiveis = React.useMemo(() => {
-    const dasVendas = rows.map((r) => r.sdr).filter(Boolean)
-    return Array.from(new Set([...QUEM_FECHA, ...dasVendas])).sort()
-  }, [rows])
+    const dasVendas = rows
+      .filter((r) => estaNoTime(r.sdr, from) || (() => { const dia = (r.fechamento || r.createdAt).slice(0, 10); return dia >= from && dia <= to })())
+      .map((r) => r.sdr)
+      .filter(Boolean)
+    return Array.from(new Set([...QUEM_FECHA.filter((n) => estaNoTime(n, from)), ...dasVendas, ...(sdrFiltro ? [sdrFiltro] : [])])).sort()
+  }, [rows, from, to, sdrFiltro])
 
   const vendasComComissao = React.useMemo(
     () => new Set(commissionsInPeriod.map((c) => c.vendaLeadId).filter(Boolean) as string[]),
@@ -322,7 +336,11 @@ export function VendasView({ pageId }: { pageId: string }) {
   // nascem do Suporte, depois da entrega). Alguém fora dessa lista (sdr em branco, nome antigo)
   // cai num "Outros" só se tiver de fato alguma venda.
   const resumoPorSdr = React.useMemo(() => {
+    // Quem saiu do time deixa de aparecer zerado a partir do mês da saída (pedido de 08/12: Arthur, de
+    // Dez/2026 em diante). Períodos que começam antes continuam com ele; e se tiver venda no período,
+    // a linha dele volta pelo bucket próprio abaixo (nenhuma venda some da conta).
     const nomes = ['Arthur', 'Luis', 'Ian', 'Mateus', 'Jean', 'Joao']
+      .filter((nome) => estaNoTime(nome, from))
     const buckets = new Map<string, { vendas: number; assinadas: number; mrr: number; impl: number }>()
     for (const nome of nomes) buckets.set(nome, { vendas: 0, assinadas: 0, mrr: 0, impl: 0 })
     for (const r of validas) {
@@ -334,9 +352,10 @@ export function VendasView({ pageId }: { pageId: string }) {
       b.impl += parseBRLCents(r.valorImplementacao)
       buckets.set(nome, b)
     }
-    return [...nomes, ...(buckets.has('Outros') ? ['Outros'] : [])]
+    const foraDaLista = [...buckets.keys()].filter((nome) => !nomes.includes(nome) && nome !== 'Outros')
+    return [...nomes, ...foraDaLista, ...(buckets.has('Outros') ? ['Outros'] : [])]
       .map((nome) => ({ nome, ...buckets.get(nome)! }))
-  }, [validas])
+  }, [validas, from])
   const maxSdrTotal = React.useMemo(
     () => Math.max(1, ...resumoPorSdr.map((r) => r.mrr + r.impl)),
     [resumoPorSdr],
@@ -345,7 +364,7 @@ export function VendasView({ pageId }: { pageId: string }) {
   if (!board) {
     return (
       <>
-        <TopBar title="Vendas" subtitle="Comercial" />
+        <TopBar title="Financeiro" subtitle="Comercial" />
         <div className="mx-auto mt-10 max-w-md rounded-2xl bg-card p-6 text-center shadow-sm">
           <ShoppingBag className="mx-auto h-8 w-8 text-foreground/30" />
           <p className="mt-3 text-sm font-medium text-foreground">Nenhum quadro de vendas nesta aba</p>
@@ -361,7 +380,7 @@ export function VendasView({ pageId }: { pageId: string }) {
   return (
     <>
       <TopBar
-        title="Vendas"
+        title="Financeiro"
         subtitle={`${validas.length} venda(s) no período`}
         rightSlot={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1260,7 +1279,8 @@ function VendaRow({
           )}
         >
           <option value="">não informado</option>
-          {QUEM_FECHA.map((n) => <option key={n} value={n}>{n}</option>)}
+          {[...QUEM_FECHA.filter((n) => estaNoTime(n)), ...(row.closer && !QUEM_FECHA.filter((n) => estaNoTime(n)).includes(row.closer) ? [row.closer] : [])]
+            .map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </td>
       <td className="px-2.5 py-2">

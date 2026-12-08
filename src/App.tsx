@@ -124,8 +124,9 @@ const KnowledgeBasePage = React.lazy(() =>
 const NpsPage = React.lazy(() =>
   import('./pages/NpsPage').then((m) => ({ default: m.NpsPage })),
 )
-const FollowUpsPage = React.lazy(() =>
-  import('./pages/FollowUpsPage').then((m) => ({ default: m.FollowUpsPage })),
+// Follow-ups e Comunicados numa tela só (abas); /comunicados redireciona pra cá.
+const FollowUpsHubPage = React.lazy(() =>
+  import('./pages/FollowUpsHubPage').then((m) => ({ default: m.FollowUpsHubPage })),
 )
 const CommandCenterPage = React.lazy(() =>
   import('./pages/CommandCenterPage').then((m) => ({ default: m.CommandCenterPage })),
@@ -142,14 +143,8 @@ const AgendaPage = React.lazy(() =>
 const RelatoriosPage = React.lazy(() =>
   import('./pages/RelatoriosPage').then((m) => ({ default: m.RelatoriosPage })),
 )
-const EntregasSuportePage = React.lazy(() =>
-  import('./pages/EntregasSuportePage').then((m) => ({ default: m.EntregasSuportePage })),
-)
 const SupportWorkspacePage = React.lazy(() =>
   import('./pages/SupportWorkspacePage').then((m) => ({ default: m.SupportWorkspacePage })),
-)
-const ComunicadosPage = React.lazy(() =>
-  import('./pages/ComunicadosPage').then((m) => ({ default: m.ComunicadosPage })),
 )
 const NovidadesPublicPage = React.lazy(() =>
   import('./pages/NovidadesPublicPage').then((m) => ({ default: m.NovidadesPublicPage })),
@@ -285,7 +280,7 @@ export default function App() {
           <Route path="/pipeline/crm/:pageId" element={<ComercialPage />} />
           <Route path="/canais" element={<Navigate to="/clients?aba=canais" replace />} />
           <Route path="/atendimento" element={<MonitorAtendimentoPage />} />
-          <Route path="/comunicados" element={<ComunicadosPage />} />
+          <Route path="/comunicados" element={<Navigate to="/followups?aba=comunicados" replace />} />
           <Route path="/comercial" element={<Navigate to="/comercial/novos_leads" replace />} />
           <Route path="/comercial-dashboard" element={<ComercialDashboardPage />} />
           <Route path="/comercial-dashboard-mensal" element={<PainelMensalPage />} />
@@ -352,8 +347,9 @@ export default function App() {
           <Route path="/templates" element={<TemplatesPage />} />
           <Route path="/kb" element={<KnowledgeBasePage />} />
           <Route path="/nps" element={<NpsPage />} />
-          <Route path="/followups" element={<FollowUpsPage />} />
-          <Route path="/entregas-suporte" element={<EntregasSuportePage />} />
+          <Route path="/followups" element={<FollowUpsHubPage />} />
+          {/* "Entregas e comissão" saiu (08/12): as entregas do Jean/João e as comissões delas ficam em Gestão > Vendas. */}
+          <Route path="/entregas-suporte" element={<Navigate to="/gestao/vendas" replace />} />
           <Route path="/comando" element={<CommandCenterPage />} />
           <Route path="/equipe" element={<TeamPerformancePage />} />
           <Route path="/risco-churn" element={<ChurnRiskPage />} />

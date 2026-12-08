@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { db } from '@/services/db'
 import { useClients } from '@/hooks/useClients'
 import { copyToClipboard } from '@/lib/clipboard'
-import { formatDate } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import type { Client, FollowUp } from '@/types/client'
 
 interface PendingItem {
@@ -36,7 +36,7 @@ function pendingFollowUps(clients: Client[]): PendingItem[] {
   )
 }
 
-export function FollowUpsPage() {
+export function FollowUpsPage({ abas }: { abas?: React.ReactNode } = {}) {
   const clients = useClients()
   const pending = React.useMemo(() => pendingFollowUps(clients), [clients])
   const [editingId, setEditingId] = React.useState<string | null>(null)
@@ -70,7 +70,9 @@ export function FollowUpsPage() {
     <>
       <TopBar title="Follow-ups" subtitle={`${pending.length} pendente(s)`} />
 
-      <div className="space-y-5 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      {abas}
+
+      <div className={cn('space-y-5 px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8', abas ? 'pt-3' : 'pt-4 sm:pt-6')}>
         <div className="flex items-start gap-2 rounded-lg border border-accent/20 bg-accent/[0.05] px-3 py-2.5 text-sm text-foreground/85">
           <Bell className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
           <span>

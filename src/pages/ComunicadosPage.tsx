@@ -30,7 +30,7 @@ import {
  * duplicado) e o disparo pelo número da API Oficial do Suporte — que só manda template aprovado na Meta.
  * As novidades em si são escritas no site de ajuda (com o editor de foto e vídeo de lá); aqui só vai o link.
  */
-export function ComunicadosPage() {
+export function ComunicadosPage({ abas }: { abas?: React.ReactNode } = {}) {
   const [aba, setAba] = React.useState('disparos')
   const copiarLink = async () => {
     const ok = await copyToClipboard(LINK_NOVIDADES)
@@ -61,7 +61,8 @@ export function ComunicadosPage() {
           </div>
         }
       />
-      <div className="px-4 py-4 sm:px-6 sm:py-6 lg:px-8 space-y-5">
+      {abas}
+      <div className={cn('space-y-5 px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8', abas ? 'pt-3' : 'pt-4 sm:pt-6')}>
         <Tabs
           value={aba}
           onChange={setAba}

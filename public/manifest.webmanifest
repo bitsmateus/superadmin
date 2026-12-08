@@ -1,6 +1,6 @@
 {
-  "name": "TenantHub — Grupo NX Digital",
-  "short_name": "TenantHub",
+  "name": "Grupo NX Digital",
+  "short_name": "NX Digital",
   "description": "Painel interno do Grupo NX Digital — CRM, suporte e gestão de tenants.",
   "start_url": "/",
   "scope": "/",

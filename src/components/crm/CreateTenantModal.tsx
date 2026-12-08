@@ -34,7 +34,7 @@ import type { Tenant } from '@/types'
 import { identidadeDoTenant, pedidoDeAtualizacaoDoTenant } from '@/lib/dadosDoTenantParaAtualizar'
 import {
   CANAIS_NX,
-  LIBERACOES_VAZIAS,
+  LIBERACOES_PADRAO,
   MENUS_NX,
   camposDeLiberacao,
   liberacoesConferem,
@@ -198,8 +198,8 @@ export function CreateTenantModal({
   // Quando o cliente já tem tenant, por padrão reaproveitamos ele e criamos só
   // o que falta. Marcar isto força criar um tenant NOVO (novo vínculo).
   const [recreate, setRecreate] = React.useState(false)
-  // Canais e menus liberados pro cliente — começam desmarcados; o suporte marca só o que ele vai usar.
-  const [liberacoes, setLiberacoes] = React.useState<LiberacoesTenant>(client.liberacoesTenant ?? LIBERACOES_VAZIAS)
+  // Canais e menus liberados pro cliente — já vêm com o padrão da NX Digital marcado; o suporte ajusta pro cliente.
+  const [liberacoes, setLiberacoes] = React.useState<LiberacoesTenant>(client.liberacoesTenant ?? LIBERACOES_PADRAO)
   // Estado intermediário compartilhado entre passos (sobrevive a retries).
   const prov = React.useRef<ProvState>({})
 
@@ -211,7 +211,7 @@ export function CreateTenantModal({
     setFinished(false)
     setRunning(false)
     setRecreate(false)
-    setLiberacoes(client.liberacoesTenant ?? LIBERACOES_VAZIAS)
+    setLiberacoes(client.liberacoesTenant ?? LIBERACOES_PADRAO)
     prov.current = {}
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -438,7 +438,7 @@ export function CreateTenantModal({
             <div>
               <div className="text-[11px] uppercase tracking-wider text-foreground/45">Liberações do cliente</div>
               <p className="mt-0.5 text-[11px] text-foreground/45">
-                Marque só o que o cliente vai usar — o que ficar desmarcado é bloqueado no NX. Grupo sem nada marcado
+                Já vem com o padrão marcado — ajuste pro cliente. O que ficar desmarcado é bloqueado no NX. Grupo sem nada marcado
                 não é alterado.
               </p>
             </div>

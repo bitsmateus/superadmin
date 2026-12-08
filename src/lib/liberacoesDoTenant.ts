@@ -1,6 +1,6 @@
 /**
  * "Liberações" do tenant no NX: quais canais o cliente pode conectar (allowedChannels) e quais menus ele enxerga
- * (menuVisibility). Na criação tudo começa DESMARCADO e o suporte marca só o que o cliente vai usar.
+ * (menuVisibility). Na criação já vem o padrão (LIBERACOES_PADRAO) marcado e o suporte ajusta pro cliente.
  *
  * Os códigos são os mesmos que o NX guarda no tenant (Editar Tenant → Canais Permitidos / menus). allowedChannels é
  * uma lista de códigos; menuVisibility é uma lista com UM objeto { [menu]: true|false }.
@@ -105,6 +105,15 @@ export const MENUS_NX: ItemDeLiberacao[] = [
 ]
 
 export const LIBERACOES_VAZIAS: LiberacoesTenant = { canais: [], menus: [] }
+
+/** Menus que NÃO vêm marcados por padrão (o resto vem). */
+const MENUS_FORA_DO_PADRAO = new Set(['tiktok-comentarios', 'youtube-comentarios', 'woocommerce', 'nuvemshop', 'wavoip'])
+
+/** O que já vem marcado ao provisionar um cliente novo — o suporte ajusta caso a caso. */
+export const LIBERACOES_PADRAO: LiberacoesTenant = {
+  canais: ['waba', 'evo', 'uazapi'],
+  menus: MENUS_NX.map((m) => m.codigo).filter((c) => !MENUS_FORA_DO_PADRAO.has(c)),
+}
 
 /** Tem algo marcado? Grupo sem nada marcado = o painel não mexe nele no NX. */
 export function temLiberacoes(l: LiberacoesTenant | null | undefined): boolean {

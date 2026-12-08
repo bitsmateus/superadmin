@@ -54,3 +54,11 @@ test('textoDasLiberacoes: lista legível pro suporte', () => {
   assert.match(t, /Canais permitidos \(só estes\): Uazapi \(QRCode\), WhatsApp Oficial/)
   assert.match(t, /Menus liberados \(só estes\): Atendimentos/)
 })
+
+test('padrão: WABA, Evolution e Uazapi; todos os menus menos TikTok/YouTube comentários, WooCommerce, Nuvemshop e Wavoip', async () => {
+  const { LIBERACOES_PADRAO } = await import('./liberacoesDoTenant')
+  assert.deepEqual([...LIBERACOES_PADRAO.canais].sort(), ['evo', 'uazapi', 'waba'])
+  const fora = MENUS_NX.map((m) => m.codigo).filter((c) => !LIBERACOES_PADRAO.menus.includes(c))
+  assert.deepEqual(fora.sort(), ['nuvemshop', 'tiktok-comentarios', 'wavoip', 'woocommerce', 'youtube-comentarios'])
+  assert.equal(LIBERACOES_PADRAO.menus.length, 46)
+})

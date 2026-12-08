@@ -1,8 +1,10 @@
 import * as React from 'react'
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Circle,
+  Copy,
   Loader2,
   Mail,
   MinusCircle,
@@ -28,6 +30,19 @@ import {
 import { cn, deriveSupportEmail, normalizeWhatsappNumber } from '@/lib/utils'
 import { generateUserPassword } from '@/lib/accessSheet'
 import type { Client } from '@/types/client'
+import type { Tenant } from '@/types'
+import { identidadeDoTenant, pedidoDeAtualizacaoDoTenant } from '@/lib/dadosDoTenantParaAtualizar'
+import {
+  CANAIS_NX,
+  LIBERACOES_VAZIAS,
+  MENUS_NX,
+  camposDeLiberacao,
+  liberacoesConferem,
+  temLiberacoes,
+  textoDasLiberacoes,
+  type ItemDeLiberacao,
+  type LiberacoesTenant,
+} from '@/lib/liberacoesDoTenant'
 
 const FALLBACK_TENANT_PASSWORD = 'Nxim01@!'
 
@@ -183,6 +198,8 @@ export function CreateTenantModal({
   // Quando o cliente já tem tenant, por padrão reaproveitamos ele e criamos só
   // o que falta. Marcar isto força criar um tenant NOVO (novo vínculo).
   const [recreate, setRecreate] = React.useState(false)
+  // Canais e menus liberados pro cliente — começam desmarcados; o suporte marca só o que ele vai usar.
+  const [liberacoes, setLiberacoes] = React.useState<LiberacoesTenant>(client.liberacoesTenant ?? LIBERACOES_VAZIAS)
   // Estado intermediário compartilhado entre passos (sobrevive a retries).
   const prov = React.useRef<ProvState>({})
 
@@ -194,6 +211,7 @@ export function CreateTenantModal({
     setFinished(false)
     setRunning(false)
     setRecreate(false)
+    setLiberacoes(client.liberacoesTenant ?? LIBERACOES_VAZIAS)
     prov.current = {}
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -234,7 +252,13 @@ export function CreateTenantModal({
         )
         if (!ok) return
       }
-      working = buildSteps(briefingUsers.length > 0)
+      working = buildSteps(briefingUsers.length > 0, temLiberacoes(liberacoes))
+      // A escolha fica guardada no cliente já agora, mesmo que algum passo falhe no meio.
+      if (temLiberacoes(liberacoes)) {
+        db.updateClient(client.id, {
+          liberacoesTenant: { ...liberacoes, aplicadoNaNx: false, atualizadoEm: new Date().toISOString() },
+        })
+      }
       if (reuseTenant) {
         working = working.map((s) => {
           if (s.key === 'tenant') return { ...s, status: 'skip' as StepStatus, detail: 'tenant já existe' }
@@ -268,9 +292,10 @@ export function CreateTenantModal({
     setRunning(true)
 
     // Executa cada passo ainda não concluído, parando no primeiro erro.
+    let algoAMao = false
     try {
       for (const step of working) {
-        if (step.status === 'ok' || step.status === 'skip') continue
+        if (step.status === 'ok' || step.status === 'skip' || step.status === 'manual') continue
         patchStep(step.key, { status: 'running', detail: undefined })
         try {
           // eslint-disable-next-line no-await-in-loop
@@ -281,9 +306,15 @@ export function CreateTenantModal({
             tenantPassword,
             user,
             prov: prov.current,
+            liberacoes,
           })
           patchStep(step.key, { status: 'ok', detail })
         } catch (err) {
+          if (err instanceof AplicarAMao) {
+            patchStep(step.key, { status: 'manual', detail: err.message })
+            algoAMao = true
+            continue
+          }
           patchStep(step.key, { status: 'error', detail: extractErrorMessage(err, 'erro') })
           toast.error(`Falha em "${LABELS[step.key]}": ${extractErrorMessage(err, 'erro')}`)
           setRunning(false)
@@ -298,7 +329,8 @@ export function CreateTenantModal({
         db.addLog(client.id, 'Etapa: Configuração', 'Avançado automaticamente após provisionar')
       }
       setFinished(true)
-      toast.success('Provisionamento concluído')
+      if (algoAMao) toast.warning('Provisionamento concluído — falta aplicar as liberações à mão no NX')
+      else toast.success('Provisionamento concluído')
     } finally {
       setRunning(false)
     }
@@ -306,6 +338,16 @@ export function CreateTenantModal({
 
   const hasError = steps.some((s) => s.status === 'error')
   const showSteps = steps.length > 0
+  const liberacoesAMao = steps.some((s) => s.key === 'liberacoes' && s.status === 'manual')
+
+  const copiarLiberacoes = async () => {
+    try {
+      await navigator.clipboard.writeText(textoDasLiberacoes(liberacoes))
+      toast.success('Lista copiada')
+    } catch {
+      toast.error('Não deu pra copiar')
+    }
+  }
 
   return (
     <Modal
@@ -317,7 +359,7 @@ export function CreateTenantModal({
           ? 'Este cliente já possui um tenant — por padrão reaproveitamos ele e criamos só o que falta (canal, API, filas, usuários).'
           : 'Cria o tenant, canal, API, filas e usuários a partir do briefing.'
       }
-      size="md"
+      size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={running}>
@@ -391,6 +433,32 @@ export function CreateTenantModal({
           </label>
         )}
 
+        {!showSteps && (
+          <div className="space-y-2">
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-foreground/45">Liberações do cliente</div>
+              <p className="mt-0.5 text-[11px] text-foreground/45">
+                Marque só o que o cliente vai usar — o que ficar desmarcado é bloqueado no NX. Grupo sem nada marcado
+                não é alterado.
+              </p>
+            </div>
+            <GrupoDeLiberacao
+              titulo="Canais permitidos"
+              itens={CANAIS_NX}
+              marcados={liberacoes.canais}
+              onChange={(canais) => setLiberacoes((l) => ({ ...l, canais }))}
+              disabled={running}
+            />
+            <GrupoDeLiberacao
+              titulo="Menus liberados"
+              itens={MENUS_NX}
+              marcados={liberacoes.menus}
+              onChange={(menus) => setLiberacoes((l) => ({ ...l, menus }))}
+              disabled={running}
+            />
+          </div>
+        )}
+
         {showSteps && (
           <div className="rounded-xl border border-line bg-elevate/[0.02] p-3">
             <div className="mb-2 text-[11px] uppercase tracking-wider text-foreground/45">
@@ -422,7 +490,9 @@ export function CreateTenantModal({
                         'text-[11px]',
                         s.status === 'error'
                           ? 'basis-full break-words pl-[26px] text-danger/80'
-                          : 'min-w-0 max-w-full truncate text-foreground/40',
+                          : s.status === 'manual'
+                            ? 'basis-full break-words pl-[26px] text-warning'
+                            : 'min-w-0 max-w-full truncate text-foreground/40',
                       )}
                     >
                       {s.detail}
@@ -433,14 +503,90 @@ export function CreateTenantModal({
             </ul>
           </div>
         )}
+
+        {liberacoesAMao && (
+          <div className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="font-medium text-warning">Aplicar à mão no NX</span>
+              <Button size="sm" variant="secondary" onClick={copiarLiberacoes} leftIcon={<Copy className="h-3.5 w-3.5" />}>
+                Copiar lista
+              </Button>
+            </div>
+            <p className="mb-2 text-[11px] text-foreground/55">
+              No NX: Tenants → Editar Tenant → marque só estes itens e salve. A escolha ficou guardada no cliente.
+            </p>
+            <p className="whitespace-pre-line text-[12px] text-foreground/75">{textoDasLiberacoes(liberacoes)}</p>
+          </div>
+        )}
       </div>
     </Modal>
   )
 }
 
+/** Caixinhas de um grupo de liberações (canais ou menus), com contador e marcar/limpar tudo. */
+function GrupoDeLiberacao({
+  titulo,
+  itens,
+  marcados,
+  onChange,
+  disabled,
+}: {
+  titulo: string
+  itens: ItemDeLiberacao[]
+  marcados: string[]
+  onChange: (codigos: string[]) => void
+  disabled?: boolean
+}) {
+  const [aberto, setAberto] = React.useState(false)
+  const set = new Set(marcados)
+  const alternar = (codigo: string) =>
+    onChange(itens.filter((i) => (i.codigo === codigo ? !set.has(codigo) : set.has(i.codigo))).map((i) => i.codigo))
+  return (
+    <div className="rounded-lg border border-line bg-elevate/[0.02]">
+      <button
+        type="button"
+        onClick={() => setAberto((a) => !a)}
+        className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-foreground/80"
+      >
+        <span>{titulo}</span>
+        <span className="text-[11px] text-foreground/45">
+          {marcados.length === 0 ? 'nada marcado' : `${marcados.length} de ${itens.length}`} · {aberto ? 'fechar' : 'abrir'}
+        </span>
+      </button>
+      {aberto && (
+        <div className="border-t border-line px-3 py-2">
+          <div className="mb-2 flex gap-3 text-[11px]">
+            <button type="button" className="text-accent hover:underline disabled:opacity-50" disabled={disabled} onClick={() => onChange(itens.map((i) => i.codigo))}>
+              Marcar todos
+            </button>
+            <button type="button" className="text-foreground/50 hover:underline disabled:opacity-50" disabled={disabled} onClick={() => onChange([])}>
+              Limpar
+            </button>
+          </div>
+          <div className="grid max-h-60 grid-cols-1 gap-x-4 gap-y-1.5 overflow-y-auto sm:grid-cols-2">
+            {itens.map((i) => (
+              <label key={i.codigo} className="flex items-center gap-2 text-[13px] text-foreground/75">
+                <input
+                  type="checkbox"
+                  checked={set.has(i.codigo)}
+                  onChange={() => alternar(i.codigo)}
+                  disabled={disabled}
+                  className="h-4 w-4 accent-[#4F8EF7]"
+                />
+                {i.rotulo}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Tipos + máquina de passos do provisionamento ──────────────────────────────
 
-type StepStatus = 'idle' | 'running' | 'ok' | 'skip' | 'error'
+/** 'manual' = não deu pra fazer pela API, o suporte faz no NX (não trava o provisionamento). */
+type StepStatus = 'idle' | 'running' | 'ok' | 'skip' | 'error' | 'manual'
 interface ProvStep {
   key: string
   label: string
@@ -461,9 +607,13 @@ const LABELS: Record<string, string> = {
   api: 'Criar API',
   queues: 'Criar filas (setores)',
   users: 'Criar usuários',
+  liberacoes: 'Liberar canais e menus',
 }
 
-function buildSteps(hasUsers: boolean): ProvStep[] {
+/** Passo que o painel não conseguiu fazer pela API: vira tarefa manual do suporte, sem parar o resto. */
+class AplicarAMao extends Error {}
+
+function buildSteps(hasUsers: boolean, hasLiberacoes = false): ProvStep[] {
   // O canal/sessão é sempre criado: além de conectar o WhatsApp, é ele que gera
   // a API do tenant + o token (a NX cria API junto com o canal). Sem sessionId,
   // o endpoint de criar API falha ("sessionId is a required field"), e sem o
@@ -476,6 +626,7 @@ function buildSteps(hasUsers: boolean): ProvStep[] {
     { key: 'queues', label: LABELS.queues, status: 'idle' },
   ]
   if (hasUsers) list.push({ key: 'users', label: LABELS.users, status: 'idle' })
+  if (hasLiberacoes) list.push({ key: 'liberacoes', label: LABELS.liberacoes, status: 'idle' })
   return list
 }
 
@@ -486,6 +637,24 @@ interface StepCtx {
   tenantPassword: string
   user: string
   prov: ProvState
+  liberacoes: LiberacoesTenant
+}
+
+/** O tenant como o NX devolve: da lista (traz Identidade e status) + o show pro que a lista não trouxer. */
+async function lerTenant(server: ServerConfig, id: string | number): Promise<Tenant | undefined> {
+  const daLista = (await tenantsApi.list(server)).find((t) => String(t.id) === String(id))
+  if (daLista && daLista.allowedChannels !== undefined && daLista.menuVisibility !== undefined) return daLista
+  try {
+    const show = (await tenantsApi.show(server, { id })) ?? ({} as Tenant)
+    if (!daLista) return show
+    return {
+      ...daLista,
+      allowedChannels: daLista.allowedChannels ?? show.allowedChannels,
+      menuVisibility: daLista.menuVisibility ?? show.menuVisibility,
+    }
+  } catch {
+    return daLista
+  }
 }
 
 /** Executa um passo do provisionamento, persistindo o que conseguiu no cliente. */
@@ -775,6 +944,48 @@ async function runStep(key: string, ctx: StepCtx): Promise<string | undefined> {
     return already > 0 ? `${success} novo(s) · ${already} já existia(m)` : `${success} usuário(s)`
   }
 
+  if (key === 'liberacoes') {
+    const lib = ctx.liberacoes
+    const salvar = (aplicadoNaNx: boolean) =>
+      db.updateClient(client.id, { liberacoesTenant: { ...lib, aplicadoNaNx, atualizadoEm: new Date().toISOString() } })
+    const aMao = (motivo: string) => {
+      salvar(false)
+      db.addLog(client.id, 'Liberações: aplicar à mão no NX', `${motivo}\n${textoDasLiberacoes(lib)}`)
+      return new AplicarAMao(`${motivo} — aplicar à mão no NX`)
+    }
+
+    const tenantId = prov.tenantId ?? db.getClient(client.id)?.tenantId
+    if (!tenantId) throw aMao('id do tenant não capturado')
+
+    // Pela API o NX só deixa alterar tenant com "Identidade" preenchida (ela é a chave). Tenant recém-criado
+    // nasce sem — aí fica pro suporte marcar na tela do NX.
+    let atual: Tenant | undefined
+    try {
+      atual = await lerTenant(server, tenantId)
+    } catch (err) {
+      throw aMao(`não deu pra ler o tenant (${extractErrorMessage(err, 'erro')})`)
+    }
+    if (!identidadeDoTenant(atual)) throw aMao('tenant sem Identidade no NX')
+
+    try {
+      const status = atual?.status
+      await tenantsApi.update(
+        server,
+        pedidoDeAtualizacaoDoTenant(atual, { ...(status ? { status } : {}), ...camposDeLiberacao(atual, lib) }, tenantId),
+      )
+    } catch (err) {
+      throw aMao(`o NX recusou (${extractErrorMessage(err, 'erro')})`)
+    }
+
+    // Confere lendo de volta: a API pode aceitar o pedido e ignorar esses campos.
+    const depois = await lerTenant(server, tenantId).catch(() => undefined)
+    if (!liberacoesConferem(depois, lib)) throw aMao('o NX não gravou pela API')
+
+    salvar(true)
+    db.addLog(client.id, 'Liberações aplicadas no NX', textoDasLiberacoes(lib))
+    return `${lib.canais.length} canal(is) · ${lib.menus.length} menu(s)`
+  }
+
   return undefined
 }
 
@@ -783,6 +994,7 @@ function StepIcon({ status }: { status: StepStatus }) {
   if (status === 'ok') return <CheckCircle2 className="h-4 w-4 text-success" />
   if (status === 'error') return <AlertCircle className="h-4 w-4 text-danger" />
   if (status === 'skip') return <MinusCircle className="h-4 w-4 text-foreground/30" />
+  if (status === 'manual') return <AlertTriangle className="h-4 w-4 text-warning" />
   return <Circle className="h-4 w-4 text-foreground/25" />
 }
 

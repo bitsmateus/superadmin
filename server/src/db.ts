@@ -157,6 +157,8 @@ export async function runMigrations() {
   await pool.query(`ALTER TABLE clients ADD COLUMN IF NOT EXISTS briefing_number TEXT`);
   // Progresso da config de API Oficial e de IA (checklist com estado).
   await pool.query(`ALTER TABLE clients ADD COLUMN IF NOT EXISTS config_progress JSONB`);
+  // Canais permitidos e menus liberados escolhidos pro tenant do cliente (aplicados no NX ou à mão pelo suporte).
+  await pool.query(`ALTER TABLE clients ADD COLUMN IF NOT EXISTS liberacoes_tenant JSONB`);
   // Fluxo do chatbot gerado a partir do briefing (spec revisável + JSON final).
   await pool.query(`ALTER TABLE clients ADD COLUMN IF NOT EXISTS chatbot_flow_spec JSONB`);
   await pool.query(`ALTER TABLE clients ADD COLUMN IF NOT EXISTS chatbot_flow_json JSONB`);

@@ -1,3 +1,5 @@
+import type { LiberacoesTenant } from '@/lib/liberacoesDoTenant'
+
 export type PipelineStage =
   | 'lead'
   | 'welcome'
@@ -443,6 +445,8 @@ export interface Client {
   // Estado da configuração de API Oficial e de IA (checklist com estado, não
   // binário). Cada passo tem feito/pendente + timestamp de quando foi marcado.
   configProgress?: ConfigProgress
+  /** Canais permitidos e menus liberados do tenant, marcados pelo suporte ao provisionar. */
+  liberacoesTenant?: LiberacoesTenant
 
   // Etapa 6 — Follow-up
   followUpActive: boolean

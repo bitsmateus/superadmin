@@ -250,6 +250,8 @@ CREATE TABLE IF NOT EXISTS clients (
   accesses JSONB,
   -- Progresso da config de API Oficial e de IA (checklist com estado).
   config_progress JSONB,
+  -- Canais permitidos e menus liberados escolhidos pro tenant.
+  liberacoes_tenant JSONB,
   -- Fluxo do chatbot: roteiro (spec) revisável, JSON final importável, avisos.
   chatbot_flow_spec JSONB,
   chatbot_flow_json JSONB,

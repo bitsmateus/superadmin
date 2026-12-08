@@ -717,7 +717,7 @@ function LinhaDoCliente({
         )}
       </TD>
       <TD>
-        <StageBadge stage={c.stage} />
+        <StageBadge stage={c.stage} sistemaInativo={Boolean(tenant) && !isTenantActive(tenant!)} />
       </TD>
       <TD>
         <SistemaDoTenant tenant={tenant} />

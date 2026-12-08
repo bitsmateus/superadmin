@@ -11,8 +11,8 @@ import { getServerById } from '@/store/authStore'
 import { useOutsideClose } from '@/hooks/useOutsideClose'
 import { extractErrorMessage } from '@/api/client'
 import { asText, cn } from '@/lib/utils'
-import { atualizarTenantComIdentidade, documentoDoCliente, pedidoDeAtualizacaoDoTenant } from '@/lib/dadosDoTenantParaAtualizar'
-import { useClients } from '@/hooks/useClients'
+import { pedidoDeAtualizacaoDoTenant } from '@/lib/dadosDoTenantParaAtualizar'
+import { tenantsApi } from '@/api/tenants'
 
 /**
  * Ações de um tenant (abrir o sistema, editar, excluir) — as mesmas da antiga tela de Tenants, agora
@@ -21,7 +21,6 @@ import { useClients } from '@/hooks/useClients'
 export function useAcoesDoTenant() {
   const updateMut = useUpdateTenant()
   const deleteMut = useDeleteTenantApi()
-  const clientes = useClients()
   const [editing, setEditing] = React.useState<TaggedTenant | null>(null)
   const [deleting, setDeleting] = React.useState<TaggedTenant | null>(null)
 
@@ -45,16 +44,10 @@ export function useAcoesDoTenant() {
       return
     }
     try {
-      // O identity do tenant é obrigatório pro NX (ERR_TENANT_IDENTITY_REQUIRED) — vai junto com os dados atuais; se
-      // estiver vazio lá, vai o CNPJ/CPF do cliente ligado a esse tenant (ou o ID do tenant).
-      const cliente = clientes.find(
-        (c) => c.tenantServerId === editing._serverId && String(c.tenantId) === String(editing.id),
-      )
-      const pedido = pedidoDeAtualizacaoDoTenant(editing, { ...values }, { id: editing.id, documento: documentoDoCliente(cliente) })
-      await atualizarTenantComIdentidade((payload) => updateMut.mutateAsync({ server, payload }), pedido, {
-        identityOriginal: editing.identity,
-        mensagemDoErro: (e) => extractErrorMessage(e),
-      })
+      // O identity do tenant é obrigatório pro NX (ERR_TENANT_IDENTITY_REQUIRED) — vai junto com os dados atuais. Sem
+      // Identidade no NX, pedidoDeAtualizacaoDoTenant nem tenta e explica como preencher.
+      const atual = await tenantsApi.comIdentidade(server, editing, editing.id)
+      await updateMut.mutateAsync({ server, payload: pedidoDeAtualizacaoDoTenant(atual, { ...values }, editing.id) })
       toast.success('Tenant atualizado')
       setEditing(null)
     } catch (err) {

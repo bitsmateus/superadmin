@@ -68,6 +68,17 @@ export const tenantsApi = {
     return unwrap<Tenant>(data)
   },
 
+  /**
+   * Tenant com a "Identidade" do NX (obrigatória pra atualizar). Se o que a tela tem não traz a Identidade, pega
+   * da lista do servidor — sem mudar mais nada do que a tela já tinha.
+   */
+  async comIdentidade(server: ServerConfig, atual: Tenant | null | undefined, id: string | number): Promise<Tenant | undefined> {
+    if (atual?.identity) return atual
+    const daLista = (await tenantsApi.list(server)).find((t) => String(t.id) === String(id))
+    if (!daLista) return atual ?? undefined
+    return { ...daLista, ...(atual ?? {}), identity: daLista.identity }
+  },
+
   async createApi(server: ServerConfig, payload: CreateApiPayload): Promise<unknown> {
     const data = await apiRequest(server, {
       method: 'POST',

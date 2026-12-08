@@ -96,6 +96,22 @@ export function useAllTenants() {
   }
 }
 
+/**
+ * O tenant como vem na LISTA do servidor — mesma consulta (e cache) da tela de Clientes. É dela que sai o status
+ * certo (ativo/inativo); a consulta individual (useTenant) nem sempre traz o status.
+ */
+export function useTenantDaLista(serverId?: string | null, id?: string | number | null): TaggedTenant | undefined {
+  const server = useAuthStore((s) => (serverId ? s.servers.find((x) => x.id === serverId) : undefined))
+  const q = useQuery({
+    queryKey: tenantKeys.list(server?.id ?? '_'),
+    queryFn: async () => tagTenants(server!, await tenantsApi.list(server!)),
+    enabled: Boolean(server) && id !== undefined && id !== null && id !== '',
+    staleTime: 60_000,
+  })
+  if (id === undefined || id === null || id === '') return undefined
+  return q.data?.find((t) => String(t.id) === String(id))
+}
+
 export function useTenant(serverId?: string, id?: string | number) {
   const server = useAuthStore((s) =>
     serverId ? s.servers.find((x) => x.id === serverId) : undefined,

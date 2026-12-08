@@ -36,12 +36,13 @@ import { NotasInternasTab } from './tabs/NotasInternasTab'
 import { useClient, useCurrentUser } from '@/hooks/useClients'
 import { useAuth } from '@/hooks/useAuth'
 import { useOutsideClose } from '@/hooks/useOutsideClose'
-import { useTenant } from '@/hooks/useTenants'
+import { tenantKeys, useTenant, useTenantDaLista } from '@/hooks/useTenants'
+import { useQueryClient } from '@tanstack/react-query'
 import { canDeleteClient, canManageTenantStatus } from '@/services/supabase'
 import { db } from '@/services/db'
 import { markSetupItemDone } from '@/lib/setupActions'
 import { tenantsApi } from '@/api/tenants'
-import { atualizarTenantComIdentidade, documentoDoCliente, pedidoDeAtualizacaoDoTenant } from '@/lib/dadosDoTenantParaAtualizar'
+import { pedidoDeAtualizacaoDoTenant } from '@/lib/dadosDoTenantParaAtualizar'
 import { extractErrorMessage } from '@/api/client'
 import { getServerById } from '@/store/authStore'
 import { NEXT_STAGE, PIPELINE_STAGES, PREV_STAGE, STAGE_COLORS } from '@/constants/stageColors'
@@ -114,8 +115,14 @@ export function ClientDrawer({ clientId, onClose, extraHeaderAction, showCrmLead
   const canDelete = canDeleteClient(profile?.role)
   const canToggleTenant = canManageTenantStatus(profile?.role)
   const tenantQ = useTenant(client?.tenantServerId ?? undefined, client?.tenantId ?? undefined)
-  // Sem status reconhecível = trata como ativo (nunca oferece "reativar" por engano).
-  const tenantIsActive = (tenantQ.data ? tenantActiveState(tenantQ.data) : null) ?? true
+  // Status pela LISTA do servidor (a mesma da tela de Clientes, que mostra certo); a consulta individual nem sempre
+  // traz o status. Sem status reconhecível em nenhuma = trata como ativo (nunca oferece "ativar" por engano).
+  const tenantDaLista = useTenantDaLista(client?.tenantServerId, client?.tenantId)
+  const tenantIsActive =
+    (tenantDaLista ? tenantActiveState(tenantDaLista) : null) ??
+    (tenantQ.data ? tenantActiveState(tenantQ.data) : null) ??
+    true
+  const qc = useQueryClient()
 
   // "Acessar sistema": abre o login e já copia o e-mail de suporte (evita ter
   // que voltar aqui só para copiá-lo antes de logar). A lógica vive em
@@ -189,25 +196,19 @@ export function ClientDrawer({ clientId, onClose, extraHeaderAction, showCrmLead
     setTenantStatusBusy(true)
     try {
       // O NX exige o identity do tenant (e os dados atuais vão junto pra nada ser zerado).
-      let atual = tenantQ.data ?? (await tenantQ.refetch()).data
-      // Se a consulta do tenant não trouxer o identity, pega da lista do servidor (que traz).
-      if (!atual?.identity) {
-        const daLista = (await tenantsApi.list(server)).find((t) => String(t.id) === String(client.tenantId))
-        if (daLista) atual = { ...daLista, ...atual, identity: daLista.identity }
-      }
-      // Identidade vazia no NX: vai o CNPJ/CPF do cliente (ou o ID do tenant) — ver pedidoDeAtualizacaoDoTenant.
-      const pedido = pedidoDeAtualizacaoDoTenant(atual, { status: nextStatus }, { id: client.tenantId, documento: documentoDoCliente(client) })
-      await atualizarTenantComIdentidade((p) => tenantsApi.update(server, p), pedido, {
-        identityOriginal: atual?.identity,
-        mensagemDoErro: (e) => extractErrorMessage(e),
-      })
+      // Se a consulta do tenant não trouxer o identity, pega da lista do servidor (que traz). Sem Identidade no NX,
+      // pedidoDeAtualizacaoDoTenant nem tenta e explica como preencher.
+      const atual = await tenantsApi.comIdentidade(server, tenantQ.data ?? (await tenantQ.refetch()).data, client.tenantId)
+      await tenantsApi.update(server, pedidoDeAtualizacaoDoTenant(atual, { status: nextStatus }, client.tenantId))
       await tenantQ.refetch()
+      // A lista (Clientes, etiqueta da etapa, este botão) também tem que ver o status novo.
+      await qc.invalidateQueries({ queryKey: tenantKeys.list(server.id) })
       db.addLog(
         client.id,
-        nextStatus === 'inactive' ? 'Tenant inativado' : 'Tenant reativado',
+        nextStatus === 'inactive' ? 'Tenant inativado' : 'Tenant ativado',
         user ? `Por ${user}` : undefined,
       )
-      toast.success(nextStatus === 'inactive' ? 'Tenant inativado' : 'Tenant reativado')
+      toast.success(nextStatus === 'inactive' ? 'Tenant inativado' : 'Tenant ativado')
       setConfirmTenantStatus(false)
       setTenantStatusConfirmText('')
     } catch (err) {
@@ -243,7 +244,7 @@ export function ClientDrawer({ clientId, onClose, extraHeaderAction, showCrmLead
                   {asText(client.company, '—')}
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <StageBadge stage={client.stage} />
+                  <StageBadge stage={client.stage} sistemaInativo={Boolean(client.tenantId) && !tenantIsActive} />
                   {user && (
                     <span className="text-[10px] uppercase tracking-wider text-foreground/40">
                       Operador: {user}
@@ -333,8 +334,8 @@ export function ClientDrawer({ clientId, onClose, extraHeaderAction, showCrmLead
                     <button
                       type="button"
                       onClick={() => setConfirmTenantStatus(true)}
-                      aria-label={tenantIsActive ? 'Inativar tenant' : 'Reativar tenant'}
-                      title={tenantIsActive ? 'Inativar tenant' : 'Reativar tenant'}
+                      aria-label={tenantIsActive ? 'Inativar tenant' : 'Ativar tenant'}
+                      title={tenantIsActive ? 'Inativar tenant' : 'Ativar tenant'}
                       className={cn(
                         'rounded-md p-2.5 transition-colors lg:p-2',
                         tenantIsActive
@@ -447,7 +448,7 @@ export function ClientDrawer({ clientId, onClose, extraHeaderAction, showCrmLead
           setConfirmTenantStatus(false)
           setTenantStatusConfirmText('')
         }}
-        title={tenantIsActive ? 'Inativar tenant' : 'Reativar tenant'}
+        title={tenantIsActive ? 'Inativar tenant' : 'Ativar tenant'}
         size="sm"
         footer={
           <>
@@ -466,7 +467,7 @@ export function ClientDrawer({ clientId, onClose, extraHeaderAction, showCrmLead
               disabled={!tenantStatusMatches}
               loading={tenantStatusBusy}
             >
-              {tenantIsActive ? 'Inativar' : 'Reativar'}
+              {tenantIsActive ? 'Inativar' : 'Ativar'}
             </Button>
           </>
         }

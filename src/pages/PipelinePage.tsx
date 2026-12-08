@@ -69,7 +69,8 @@ import {
   wipCountFor,
   wipOwner,
 } from '@/constants/setupQueue'
-import { asText, cn, formatDateShort, formatDateTimeShort, initials, normalizeText } from '@/lib/utils'
+import { asText, cn, formatDateShort, formatDateTimeShort, initials, normalizeText, tenantActiveState } from '@/lib/utils'
+import { useTenantDaLista } from '@/hooks/useTenants'
 import { daysSince, timeAgo } from '@/lib/time'
 import type { Client, PipelineStage } from '@/types/client'
 
@@ -933,6 +934,8 @@ function useRowInfo(c: Client) {
 
 /** Avatar (ou posição na fila), nome, responsáveis e etapa. */
 function ClientIdentity({ client: c, position }: { client: Client; position?: number }) {
+  // Tenant inativo no NX: a etiqueta da etapa "Ativo" mostra "Inativo" (mesma lista/cache da tela de Clientes).
+  const tenantDaLista = useTenantDaLista(c.tenantServerId, c.tenantId)
   const { doing } = useRowInfo(c)
   return (
         <div className="flex items-center gap-2.5">
@@ -963,7 +966,7 @@ function ClientIdentity({ client: c, position }: { client: Client; position?: nu
               </div>
             )}
             <div className="mt-0.5 flex flex-wrap items-center gap-1">
-              <StageBadge stage={c.stage} size="sm" />
+              <StageBadge stage={c.stage} size="sm" sistemaInativo={Boolean(tenantDaLista) && tenantActiveState(tenantDaLista) === false} />
               {doing && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-1.5 py-0.5 text-[10px] font-medium text-success ring-1 ring-success/25">
                   <Play className="h-2.5 w-2.5" />

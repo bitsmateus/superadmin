@@ -712,9 +712,13 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
     </>
   )
 
+  // Fora da tela Início o menu do topo fica mais baixo (pílulas, logo e perfil menores, menos respiro), pra
+  // sobrar tela pro conteúdo. Continua lá e funciona igual — só encolhe.
+  const menuCompacto = location.pathname !== '/'
   const pilula = (ativo: boolean, abertoAgora = false) =>
     cn(
-      'inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[15px] transition-colors',
+      'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full transition-colors',
+      menuCompacto ? 'h-8 px-3.5 text-[14px]' : 'h-10 px-4 text-[15px]',
       ativo
         ? 'bg-accent text-white shadow-[0_8px_20px_-10px_rgba(79,142,247,0.9)]'
         : abertoAgora
@@ -764,7 +768,11 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
           No celular vira uma linha compacta (menu ☰, marca e perfil) que fica presa no alto da tela. */}
       <header
         data-menu-topo
-        className="relative z-30 flex items-center gap-3 pb-[6px] max-lg:sticky max-lg:top-0 max-lg:border-b max-lg:border-line max-lg:bg-bg/85 max-lg:backdrop-blur-md lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:pb-4"
+        data-compacto={menuCompacto || undefined}
+        className={cn(
+          'relative z-30 flex items-center gap-3 pb-[6px] max-lg:sticky max-lg:top-0 max-lg:border-b max-lg:border-line max-lg:bg-bg/85 max-lg:backdrop-blur-md lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
+          menuCompacto ? 'lg:pb-1.5' : 'lg:pb-4',
+        )}
         style={{
           // Respiro e margens por tamanho de tela vêm de index.css ([data-menu-topo]); aqui só se soma a área segura.
           paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--menu-topo-respiro))',
@@ -782,7 +790,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
         </button>
 
         <Link to="/" onClick={aoNavegar} className="flex min-w-0 items-center gap-2.5 justify-self-start" aria-label="Grupo NX Digital — Início">
-          <LogoNx tamanho={36} />
+          <LogoNx tamanho={menuCompacto ? 30 : 36} />
           <span className="truncate text-[13px] font-bold uppercase tracking-[0.16em] text-foreground max-lg:text-[12px] lg:hidden xl:inline">
             Grupo NX Digital
           </span>
@@ -853,7 +861,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
             onClick={() => alternar('perfil:topo')}
             className="rounded-full transition-transform hover:scale-[1.03]"
           >
-            <Avatar iniciais={iniciais} />
+            <Avatar iniciais={iniciais} tamanho={menuCompacto ? 'sm' : 'md'} />
           </button>
           {aberto?.id === 'perfil:topo' && (
             <div

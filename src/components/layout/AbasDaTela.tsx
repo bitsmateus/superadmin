@@ -39,7 +39,7 @@ export function AbasDaTela<Id extends string>({
 }) {
   if (abas.length < 2) return null
   return (
-    <div className="px-4 pt-2 sm:px-6 lg:px-8">
+    <div className="px-4 pt-1 sm:px-6 lg:px-8 lg:pt-0">
       <div role="tablist" aria-label={rotulo} className="inline-flex rounded-lg border border-line bg-surface p-0.5">
         {abas.map(({ id, rotulo: texto, icone: Icone }) => (
           <button

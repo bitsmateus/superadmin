@@ -268,6 +268,18 @@ html {
     --menu-topo-respiro: 1rem;
     --menu-topo-lado: 1.5rem;
   }
+  /* Fora da tela Início o menu encolhe (ver menuCompacto no Sidebar). */
+  [data-menu-topo][data-compacto] {
+    --menu-topo-respiro: 0.5rem;
+  }
+}
+/* Conteúdo logo abaixo do cabeçalho da página (TopBar, [data-topbar]): o respiro de cima já vem do cabeçalho.
+   Sem isto o "py-4 sm:py-6" das telas somava ao respiro do título e abria um vão grande antes das informações.
+   Só mexe no padding de CIMA, e só nos contêineres de tela com esse padrão (o de baixo continua igual). */
+[data-topbar] + [class~='py-4'],
+[data-topbar] + [class~='py-5'],
+[data-topbar] + [class~='sm:py-6'] {
+  padding-top: 0.25rem;
 }
 /* Algo "sticky" que deve parar logo abaixo da linha do menu (ex.: as abas da ficha do cliente NX). */
 .topo-abaixo-do-menu {

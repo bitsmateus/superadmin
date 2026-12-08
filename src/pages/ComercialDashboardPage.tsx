@@ -92,7 +92,7 @@ export function ComercialDashboardPage() {
     <>
       <TopBar
         title="Dashboard Comercial"
-        titleClassName="text-xl font-semibold lg:text-[36px]"
+        titleClassName="text-xl font-semibold lg:text-[26px]"
         breadcrumbs={[
           { label: 'Grupo NX Digital', to: '/' },
           { label: 'Comercial', to: '/comercial' },

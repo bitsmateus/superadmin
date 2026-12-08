@@ -19,7 +19,7 @@ export function PipelineSectionTabs() {
     .filter((p) => p.section === 'demandas' && p.noPipeline)
     .map((p) => ({ to: `/pipeline/crm/${p.id}`, label: p.name, icon: ListChecks }))
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-4 pt-3 sm:px-6 lg:px-8">
+    <div className="flex flex-wrap items-center gap-1 px-4 pt-1 sm:px-6 lg:px-8 lg:pt-0">
       {[...TABS, ...crms].map((t) => {
         const active = location.pathname === t.to
         const Icon = t.icon
@@ -29,7 +29,7 @@ export function PipelineSectionTabs() {
             type="button"
             onClick={() => navigate(t.to)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
+              'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium transition-colors',
               active
                 ? 'bg-accent/10 text-accent ring-1 ring-accent/25'
                 : 'text-foreground/50 hover:bg-elevate/[0.06] hover:text-foreground',

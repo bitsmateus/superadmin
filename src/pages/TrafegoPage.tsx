@@ -87,7 +87,7 @@ export function TrafegoPage() {
       <TopBar
         title="Tráfego"
         subtitle="Gasto dos anúncios do Meta cruzado com o funil do CRM"
-        titleClassName="text-xl font-semibold lg:text-[36px]"
+        titleClassName="text-xl font-semibold lg:text-[26px]"
         breadcrumbs={[{ label: 'Grupo NX Digital', to: '/' }, { label: 'Tráfego' }]}
       />
       <div className="flex min-h-dvh flex-col gap-4 bg-bg px-4 py-4 sm:px-6 sm:py-6 lg:px-8">

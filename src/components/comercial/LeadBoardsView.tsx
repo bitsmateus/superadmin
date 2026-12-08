@@ -2188,7 +2188,7 @@ export function LeadBoardsView({ page, tituloDaTela, aoLadoDoTitulo }: LeadBoard
       <TopBar
         title={tituloDaTela ?? title}
         subtitle={subtitle}
-        titleClassName="text-[30px] font-medium font-['Roboto']"
+        titleClassName="text-[22px] font-medium font-['Roboto'] lg:text-[26px]"
         titleAddon={aoLadoDoTitulo}
         breadcrumbs={[
           { label: 'Grupo NX Digital', to: '/' },

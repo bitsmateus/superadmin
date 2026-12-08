@@ -76,11 +76,12 @@ export function TopBar({ rightSlot, title, subtitle, titleClassName, titleAddon,
   return (
     // Cabeçalho da página no estilo do menu novo: sem cartão, título grande e as ações à direita.
     // Não fica mais preso no topo — rola junto com a página (o menu é que fica sempre à mão).
-    <header data-topbar className="px-4 pb-4 pt-3 sm:px-6 lg:px-8 lg:pb-6 lg:pt-3">
+    // Respiro curto em cima e embaixo: o conteúdo começa logo abaixo do título (pedido de 08/12).
+    <header data-topbar className="px-4 pb-3 pt-2 sm:px-6 lg:px-8 lg:pb-3 lg:pt-1">
       {mostraMigalhas && (
         // As migalhas quebram em BLOCOS inteiros: sem o whitespace-nowrap, um nome comprido virava várias
         // linhas empilhadas no iPhone, porque só o espaço entre palavras cedia.
-        <nav className={cn('mb-2 flex-wrap items-center gap-x-1 text-xs text-foreground/45', compacto ? 'hidden sm:flex' : 'flex')}>
+        <nav className={cn('mb-1 flex-wrap items-center gap-x-1 text-xs text-foreground/45', compacto ? 'hidden sm:flex' : 'flex')}>
           {computedCrumbs.map((c, i) => (
             <span key={i} className="flex items-center gap-1">
               {i > 0 && <ChevronRight className="h-3 w-3 shrink-0 text-foreground/25" />}
@@ -116,8 +117,8 @@ export function TopBar({ rightSlot, title, subtitle, titleClassName, titleAddon,
                 'text-foreground max-lg:break-words lg:truncate',
                 titleClassName ??
                   cn(
-                    'font-semibold leading-[1.05] tracking-tight lg:text-[34px]',
-                    compacto ? 'text-[22px] sm:text-[28px]' : 'text-[26px] sm:text-[30px]',
+                    'font-semibold leading-[1.1] tracking-tight lg:text-[26px]',
+                    compacto ? 'text-[20px] sm:text-[22px]' : 'text-[22px] sm:text-[24px]',
                   ),
               )}
             >
@@ -126,7 +127,7 @@ export function TopBar({ rightSlot, title, subtitle, titleClassName, titleAddon,
             {titleAddon}
           </div>
           {subtitle && (
-            <p data-subtitulo className={cn('mt-2 text-sm text-foreground/55', compacto && 'hidden sm:block')}>{subtitle}</p>
+            <p data-subtitulo className={cn('mt-0.5 text-[13px] text-foreground/55', compacto && 'hidden sm:block')}>{subtitle}</p>
           )}
         </div>
         {rightSlot && <div className="max-w-full shrink-0">{rightSlot}</div>}

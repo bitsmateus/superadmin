@@ -319,7 +319,7 @@ export function PainelMensalPage() {
       <TopBar
         title="Painel do Mês"
         subtitle="Comercial · investimento, funil e ROI por mês"
-        titleClassName="text-xl font-semibold lg:text-[36px]"
+        titleClassName="text-xl font-semibold lg:text-[26px]"
         breadcrumbs={[
           { label: 'Grupo NX Digital', to: '/' },
           { label: 'Comercial', to: '/comercial' },

@@ -33,10 +33,8 @@ import {
   Plus,
   Radio,
   Headset,
-  Newspaper,
   RotateCcw,
   Settings,
-  ShieldCheck,
   ShoppingBag,
   Sun,
   Trash2,
@@ -73,7 +71,6 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { LeadPage, LeadPageSection } from '@/types/leadBoard'
-import { ehDoSuporte } from '@/lib/doSuporte'
 import { caminhoComIdDaAba, slugDaAba } from '@/lib/enderecoDaAba'
 import { SinoDeNotificacoes } from '@/components/notificacoes/SinoDeNotificacoes'
 
@@ -86,11 +83,9 @@ const suporteItems = [
   { to: '/pipeline', label: 'Pipeline', icon: Columns3 },
   { to: '/clients', label: 'Clientes', icon: Users },
   { to: '/followups', label: 'Follow-ups', icon: Bell },
-  { to: '/entregas-suporte', label: 'Entregas e comissão', icon: Wallet },
   { to: '/agenda', label: 'Agenda', icon: CalendarDays },
   { to: '/atendimento', label: 'Atendimento', icon: Headset },
   // Canais e Tenants viraram abas dentro de Clientes (pedido de 08/12) — ver ClientesHubPage.
-  { to: '/comunicados', label: 'Comunicados', icon: Newspaper },
 ]
 
 const SUPORTE_ROUTES = ['/dashboard-suporte', '/tarefas', '/pipeline', '/clients', '/followups', '/entregas-suporte', '/agenda', '/atendimento', '/canais', '/tenants', '/comunicados', '/nps', '/risco-churn', '/relatorios']
@@ -317,7 +312,8 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
       // exato (/comercial/<id>) nunca bate igualzinho num dicionário fixo.
       if (to.startsWith('/comercial')) return menuAllowed.has('comercial')
       if (to === '/agenda') return acessoAAgenda(menuAllowed)
-      if (to === '/comunicados') return menuAllowed.has('comunicados')
+      // Follow-ups junta Comunicados (abas, pedido de 08/12): aparece com qualquer uma das duas marcas.
+      if (to === '/followups') return menuAllowed.has('followups') || menuAllowed.has('comunicados')
       if (to === '/atendimento') return menuAllowed.has('monitor_atendimento')
       // Clientes junta Tenants e Canais: aparece com qualquer uma das três marcas.
       if (to === '/clients') return ['clientes', 'tenants', 'canais'].some((k) => menuAllowed.has(k))
@@ -378,9 +374,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
   const suporte = withDuplicates(
     [
       ...suporteItems,
-    ].filter((item) => canSee(item.to) && isSupportPageVisible(item.to)
-      // Entregas e comissão: só do Financeiro e de quem é do suporte (o servidor trava do mesmo jeito).
-      && (item.to !== '/entregas-suporte' || seeFinancials || ehDoSuporte(profile?.name, leadPages))),
+    ].filter((item) => canSee(item.to) && isSupportPageVisible(item.to)),
     duplicatesByKey,
   )
   const leadBoards = useLeadBoards()
@@ -425,7 +419,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
   // Financeiro (Vendas, Contrato): SÓ Ian e Mateus — não existe marcação que libere.
   const visibleFinanceiroItems = seeFinancials
     ? [
-        ...(hasVendasBoard ? [{ to: '/gestao/vendas', label: 'Vendas', icon: ShoppingBag }] : []),
+        ...(hasVendasBoard ? [{ to: '/gestao/vendas', label: 'Financeiro', icon: ShoppingBag }] : []),
         ...(hasContratoBoard ? [{ to: '/gestao/contrato', label: 'Contrato', icon: FileText }] : []),
         { to: '/gestao/pontos', label: 'Pontos', icon: Clock },
       ]
@@ -454,9 +448,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
     [
       // Gasto da empresa: só admin e supervisor (SDR não vê). A API também bloqueia.
       ...(seeFinancials ? [{ to: '/trafego', label: 'Tráfego', icon: Megaphone }] : []),
-      ...(isAdmin
-        ? [{ to: '/users', label: 'Equipe', icon: ShieldCheck }]
-        : []),
+      // "Equipe" saiu do menu (pedido de 08/12): virou aba dentro de Configurações (/settings?aba=equipe).
       // "Auditoria" saiu do menu (pedido de 12/11). A rota /auditoria continua, só sem atalho aqui.
       { to: '/settings', label: 'Configurações', icon: Settings },
     ].filter((item) => canSee(item.to) && isSupportPageVisible(item.to)),

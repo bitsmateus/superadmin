@@ -1,4 +1,6 @@
 FROM node:22-alpine AS builder
+# git: o vite.config conta os commits pra versão do menu (sem ele aparece só a data do build).
+RUN apk add --no-cache git
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci

@@ -1,5 +1,6 @@
 import { query, queryOne } from '../db.js';
 import { sendSupportGroupMessage, sendWhatsAppToNumber } from '../lib/supportGroup.js';
+import { secoesDasDemandasPendentes, type CardPendente } from './demandasPendentesDoSuporte.js';
 
 const APP_URL = (process.env.PUBLIC_APP_URL || '').replace(/\/$/, '');
 const BRIEFING_REMINDER_HOURS = [9, 15]; // cobranças de preenchimento
@@ -61,9 +62,10 @@ function limitar(linhas: string[]): string[] {
   return linhas.length > MAX_LINHAS ? [...linhas.slice(0, MAX_LINHAS), `• _+${linhas.length - MAX_LINHAS} outros_`] : linhas;
 }
 
-type ReminderRow = { title: string; due_at: string | null; company: string | null; resp: string | null };
+type ReminderRow = { title: string; due_at: string | null; company: string | null; resp: string | null; crm_card_id: string | null };
 type FollowUp = { dayNumber?: number; scheduledFor?: string; sentAt?: string };
 type ClientRow = {
+  crm_card_id: string | null;
   company: string | null;
   name: string;
   stage: string;
@@ -73,7 +75,7 @@ type ClientRow = {
   followups: FollowUp[] | null;
 };
 
-async function buildDigest(titulo = 'Bom dia! Demandas do suporte'): Promise<string> {
+export async function buildDigest(titulo = 'Bom dia! Demandas do suporte'): Promise<string> {
   const now = new Date();
   const todayStr = spDateStr(now);
   const weekEndStr = spDateStr(new Date(now.getTime() + 7 * 86400000));
@@ -82,7 +84,8 @@ async function buildDigest(titulo = 'Bom dia! Demandas do suporte'): Promise<str
     `SELECT r.title,
             r.due_at,
             COALESCE(NULLIF(c.company, ''), c.name) AS company,
-            p.name AS resp
+            p.name AS resp,
+            r.crm_card_id
      FROM reminders r
      LEFT JOIN clients c ON c.id = r.client_id
      LEFT JOIN profiles p ON p.id = r.user_id
@@ -115,11 +118,14 @@ async function buildDigest(titulo = 'Bom dia! Demandas do suporte'): Promise<str
 
   // ── Demandas do pipeline ──
   const clients = await query<ClientRow>(
-    `SELECT company, name, stage, briefing_status, delivery_date, followup_active, followups
+    `SELECT crm_card_id, company, name, stage, briefing_status, delivery_date, followup_active, followups
      FROM clients
      WHERE stage <> 'churned' AND archived_at IS NULL`
   );
   const nowMs = now.getTime();
+  // Cards do CRM do suporte que já aparecem acima (tarefa ou cliente do Pipeline): não repetem nas Demandas pendentes.
+  const jaListados = new Set<string>();
+  for (const r of [...overdue, ...today, ...week]) if (r.crm_card_id) jaListados.add(r.crm_card_id);
   const pipeline: string[] = [];
   const followLines: string[] = [];
   for (const c of clients) {
@@ -127,6 +133,7 @@ async function buildDigest(titulo = 'Bom dia! Demandas do suporte'): Promise<str
     // O briefing só é pendência antes da configuração: cliente que já passou dela (com o status do briefing
     // esquecido em "enviado") não volta a aparecer como "aguardando briefing".
     const antesDaConfiguracao = ETAPAS_ANTES_DA_CONFIGURACAO.includes(c.stage);
+    const linhasAntes = pipeline.length;
     if (antesDaConfiguracao && c.briefing_status === 'sent') {
       pipeline.push(`• Aguardando preenchimento do briefing — ${co} (enviar mensagem)`);
     } else if (antesDaConfiguracao && (c.briefing_status === 'filled' || c.briefing_status === 'approved')) {
@@ -138,6 +145,7 @@ async function buildDigest(titulo = 'Bom dia! Demandas do suporte'): Promise<str
     } else if (c.stage === 'delivery' && c.delivery_date && diaDaEntrega(c.delivery_date) === todayStr) {
       pipeline.push(`• Reunião de entrega hoje — ${co}`);
     }
+    if (pipeline.length > linhasAntes && c.crm_card_id) jaListados.add(c.crm_card_id);
 
     // Follow-ups vencidos (cliente ativo ou em Entregas Recentes com mensagem
     // agendada não enviada).
@@ -154,13 +162,27 @@ async function buildDigest(titulo = 'Bom dia! Demandas do suporte'): Promise<str
     }
   }
 
+  // ── Demandas pendentes do CRM de cada um do suporte (Jean, João…), separadas por pessoa ──
+  const cards = await query<CardPendente>(
+    `SELECT lp.name AS aba, lr.id, lr.nome, lr.empresa, lr.tipo, lr.agendamento, lr.created_at
+     FROM lead_rows lr
+     JOIN lead_boards lb ON lb.id = lr.board_id
+     JOIN lead_pages lp ON lp.id = lb.page
+     WHERE lp.no_pipeline AND lp.section = 'demandas' AND lp.archived_at IS NULL
+       AND lr.deleted_at IS NULL
+       AND regexp_replace(lower(lb.name), '[^a-z]', '', 'g') LIKE 'demandaspendentes%'
+     ORDER BY lp.position, lp.name, lr.position, lr.created_at`
+  );
+  const secoesDoCrm = secoesDasDemandasPendentes(cards, jaListados, todayStr);
+
   const out: string[] = [`☀️ *${titulo} — ${todayStr.split('-').reverse().join('/')}*`];
   if (overdue.length) out.push('', `🔴 *Vencidas (${overdue.length})*`, ...limitar(overdue.map(rLine)));
   if (today.length) out.push('', `⭐ *Para hoje (${today.length})*`, ...limitar(today.map(rLineTime)));
   if (week.length) out.push('', `📅 *Próximos dias (${week.length})*`, ...limitar(week.map(rLineTime)));
   if (pipeline.length) out.push('', `🔧 *Pipeline (${pipeline.length})*`, ...limitar(pipeline));
   if (followLines.length) out.push('', `💬 *Follow-ups vencidos (${followLines.length})*`, ...limitar(followLines));
-  if (!overdue.length && !today.length && !week.length && !pipeline.length && !followLines.length) {
+  for (const sec of secoesDoCrm) out.push('', `📋 *Demandas pendentes — ${sec.pessoa} (${sec.linhas.length})*`, ...limitar(sec.linhas));
+  if (!overdue.length && !today.length && !week.length && !pipeline.length && !followLines.length && !secoesDoCrm.length) {
     out.push('', 'Nenhuma demanda pendente. Bom dia de trabalho! ✅');
   }
   return out.join('\n');

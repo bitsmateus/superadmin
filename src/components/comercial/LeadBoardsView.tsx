@@ -52,7 +52,7 @@ import { DashboardDoSuporte } from '@/components/comercial/DashboardDoSuporte'
 import { CloserMetricsGrid } from '@/components/comercial/CloserMetricsGrid'
 import { isLeadTubarao, PAGINA_TUBARAO } from '@/lib/leadTubarao'
 import { desdeQuando, MARCAS, passaNaMarca, rotuloDaMarca, type MarcaDoLead } from '@/lib/marcaDoLead'
-import { limiteDeDiasDoTipo } from '@/lib/diasDeContato'
+import { CONTATOS_DE, ehLeadsFriosDoLuis, limiteDeDiasDoContato, limiteDeDiasDoTipo } from '@/lib/diasDeContato'
 import { useCrmConsolidado, PAGINA_UNIFICADA } from '@/hooks/useCrmConsolidado'
 import { formatarResposta, ordemDaPrioridade, passaNaPrioridade, prioridadeExibida, textoSeguroNoCsv, OPCOES_DE_PRIORIDADE, SEM_PRIORIDADE } from '@/lib/respostaMeta'
 import { LeadTrashModal } from '@/components/comercial/LeadTrashModal'
@@ -1663,6 +1663,17 @@ function BoardGroup({
                               TUBARÃO
                             </span>
                           )}
+                          {/* Leads Frios do Luis: quem é o contato — DONO (mensagem manual do SDR) ou COMERCIAL (disparo em massa). */}
+                          {ehLeadsFriosDoLuis(board) && CONTATOS_DE.some((c) => c.valor === row.contatoDe) && (
+                            <span
+                              title={CONTATOS_DE.find((c) => c.valor === row.contatoDe)?.rotulo}
+                              className={SELO_DO_NOME + (row.contatoDe === 'dono'
+                                ? ' shrink-0 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                : ' shrink-0 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300')}
+                            >
+                              {CONTATOS_DE.find((c) => c.valor === row.contatoDe)?.selo}
+                            </span>
+                          )}
                           {origemMostraSelo(row.origem) && (
                             <span
                               title={`Origem: ${rotuloDaOrigem(row.origem)}`}
@@ -1723,6 +1734,7 @@ function BoardGroup({
                           required={col.required}
                           pageId={board.page}
                           limite={col.key === 'diaContato' ? limiteDeDiasDoTipo(row.tipo) : undefined}
+                          soAteODia={col.key === 'diaContato' && ehLeadsFriosDoLuis(board) ? limiteDeDiasDoContato(row.contatoDe) : undefined}
                           onChange={(next) => {
                             if (col.key === 'status') {
                               // Move o lead pro quadro de MESMO NOME dentro da MESMA PÁGINA — nunca

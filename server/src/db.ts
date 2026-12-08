@@ -1232,6 +1232,8 @@ END; $$`);
   await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS meta_ad_id TEXT`);
   await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS nicho TEXT NOT NULL DEFAULT ''`);
   await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS motivo_desqualificacao TEXT NOT NULL DEFAULT ''`);
+  // Quadro Leads Frios (CRM do Luis): o contato é o DONO da empresa ou o número COMERCIAL dela. Vazio = não informado.
+  await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS contato_de TEXT NOT NULL DEFAULT ''`);
   // De onde o lead veio: meta (anúncio), bio, site, indicacao, outros. Quem chegou pelo anúncio já é marcado meta.
   await pool.query(`ALTER TABLE lead_rows ADD COLUMN IF NOT EXISTS origem TEXT NOT NULL DEFAULT ''`);
   // Por onde a reunião foi agendada (WhatsApp Business SDR, WhatsApp Comercial, Ligação, Social Selling, Outbound).

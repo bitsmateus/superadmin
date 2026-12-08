@@ -8,6 +8,7 @@ import * as React from 'react'
 import { ExternalLink, Megaphone } from 'lucide-react'
 import { api } from '@/services/api'
 import { EditableField } from '@/components/comercial/EditableField'
+import { CONTATOS_DE } from '@/lib/diasDeContato'
 
 interface Origem {
   campanha: { id: string | null; nome: string; nichoMirado: string; papel: string }
@@ -23,7 +24,28 @@ export interface LeadOrigemBlockProps {
   origem: string
   /** Lead sem anúncio ligado: mostra a escolha da origem, o nicho e o motivo. Desligado nos CRMs de demanda. */
   mostrarSemAnuncio?: boolean
-  onChange: (patch: { nicho?: string; motivoDesqualificacao?: string; origem?: string }) => void
+  /** Quadro Leads Frios do Luis: mostra "Quem é o contato" (dono ou número comercial da empresa). */
+  mostrarContatoDe?: boolean
+  contatoDe?: string
+  onChange: (patch: { nicho?: string; motivoDesqualificacao?: string; origem?: string; contatoDe?: string }) => void
+}
+
+/** Quem é o contato do lead frio: o dono (mensagem manual do SDR, até o 2º dia) ou o número comercial (disparo em massa,
+ * até o 5º dia). */
+function ContatoDeSelect({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block text-[11px] text-foreground/40">
+      Quem é o contato
+      <select
+        value={valor}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-0.5 w-full rounded-md bg-elevate/[0.05] px-2 py-1.5 text-sm text-foreground outline-none"
+      >
+        <option value="">— não informado —</option>
+        {CONTATOS_DE.map((c) => <option key={c.valor} value={c.valor}>{c.rotulo}</option>)}
+      </select>
+    </label>
+  )
 }
 
 /** Motivo da desqualificação: escolhe da lista e detalha o porquê (salvo como "<Motivo>: <detalhe>"). O detalhe
@@ -107,7 +129,7 @@ function OrigemComOutros({ valor, onChange }: { valor: string; onChange: (v: str
 
 /** "Origem" do lead. Veio do Meta Ads: campanha › conjunto › anúncio com miniatura, nicho real e motivo de
  * desqualificação. Não veio (cadastro manual): escolha da origem (bio, site, indicação…), nicho e motivo. */
-export function LeadOrigemBlock({ leadRowId, nicho, motivoDesqualificacao, origem, mostrarSemAnuncio = false, onChange }: LeadOrigemBlockProps) {
+export function LeadOrigemBlock({ leadRowId, nicho, motivoDesqualificacao, origem, mostrarSemAnuncio = false, mostrarContatoDe = false, contatoDe = '', onChange }: LeadOrigemBlockProps) {
   const [dados, setDados] = React.useState<{ origem: Origem | null; motivos: string[] } | null>(null)
 
   React.useEffect(() => {
@@ -135,6 +157,7 @@ export function LeadOrigemBlock({ leadRowId, nicho, motivoDesqualificacao, orige
         </div>
         <OrigemComOutros valor={origem} onChange={(v) => onChange({ origem: v })} />
         <div className="mt-2 space-y-1.5 border-t border-line/60 pt-2">
+          {mostrarContatoDe && <ContatoDeSelect valor={contatoDe} onChange={(v) => onChange({ contatoDe: v })} />}
           <label className="block text-[11px] text-foreground/40">
             Nicho do lead
             <EditableField
@@ -178,6 +201,7 @@ export function LeadOrigemBlock({ leadRowId, nicho, motivoDesqualificacao, orige
         </a>
       )}
       <div className="mt-2 space-y-1.5 border-t border-line/60 pt-2">
+        {mostrarContatoDe && <ContatoDeSelect valor={contatoDe} onChange={(v) => onChange({ contatoDe: v })} />}
         <label className="block text-[11px] text-foreground/40">
           Nicho do lead{campanha.nichoMirado ? ` (campanha mira: ${campanha.nichoMirado})` : ''}
           <EditableField

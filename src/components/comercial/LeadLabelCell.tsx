@@ -8,6 +8,7 @@ import { useLeadLabels } from '@/hooks/useLeadLabels'
 import { useSdrSuspenso } from '@/hooks/useSdrSuspenso'
 import { leadLabelsService } from '@/services/leadLabels'
 import { cn } from '@/lib/utils'
+import { etiquetaCabeAteODia } from '@/lib/diasDeContato'
 import type { LeadLabelField } from '@/types/leadBoard'
 
 const FIELD_TITLES: Record<LeadLabelField, string> = {
@@ -36,16 +37,20 @@ export interface LeadLabelCellProps {
   /** Mostra só as N primeiras etiquetas na lista pra escolher (ex.: Dia de contato até o Dia 3 pra lead de Social Selling).
    * O valor já marcado continua aparecendo na célula, mesmo se estiver fora do limite. */
   limite?: number
+  /** Dia de contato do quadro Leads Frios: na lista só os dias até este (por número, não pela ordem) e "Sem etiqueta".
+   * O valor já marcado continua aparecendo na célula. */
+  soAteODia?: number
 }
 
-export function LeadLabelCell({ field, value, onChange, required, pageId, className, placeholder, limite }: LeadLabelCellProps) {
+export function LeadLabelCell({ field, value, onChange, required, pageId, className, placeholder, limite, soAteODia }: LeadLabelCellProps) {
   const todasAsEtiquetas = useLeadLabels(field, pageId)
   // SDR suspenso/removido (ex.: Arthur) não aparece pra escolher; quem já tem o nome dele gravado continua mostrando.
   const sdrSuspenso = useSdrSuspenso()
   const labels = React.useMemo(() => {
     const escolhiveis = field === 'sdr' ? todasAsEtiquetas.filter((l) => !sdrSuspenso(l.name)) : todasAsEtiquetas
+    if (soAteODia !== undefined) return escolhiveis.filter((l) => etiquetaCabeAteODia(l.name, soAteODia))
     return limite !== undefined ? escolhiveis.slice(0, limite) : escolhiveis
-  }, [todasAsEtiquetas, limite, field, sdrSuspenso])
+  }, [todasAsEtiquetas, limite, soAteODia, field, sdrSuspenso])
   const current = todasAsEtiquetas.find((l) => l.name === value)
   const [open, setOpen] = React.useState(false)
   // "Tipo" aceita texto livre além das etiquetas: ali o SDR anota o que o lead é/quer com as

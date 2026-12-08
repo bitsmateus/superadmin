@@ -62,6 +62,8 @@ export interface LeadRow {
   nicho: string
   /** Motivo (lista fechada) de o lead ter sido desqualificado — vazio = lead válido. */
   motivoDesqualificacao: string
+  /** Quadro Leads Frios (CRM do Luis): 'dono' (dono da empresa) ou 'comercial' (número comercial dela). Vazio = não informado. */
+  contatoDe: string
   empresa: string
   telefone: string
   diaContato: string

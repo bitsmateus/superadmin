@@ -581,7 +581,7 @@ export function ContratoView({ pageId }: { pageId: string }) {
   if (!board) {
     return (
       <>
-        <TopBar title="Contrato" subtitle="Comercial" />
+        <TopBar title="Contratos" subtitle="Comercial" />
         <div className="mx-auto mt-10 max-w-md rounded-2xl bg-card p-6 text-center shadow-sm">
           <FileText className="mx-auto h-8 w-8 text-foreground/30" />
           <p className="mt-3 text-sm font-medium text-foreground">Nenhum quadro nesta aba</p>
@@ -593,7 +593,7 @@ export function ContratoView({ pageId }: { pageId: string }) {
   return (
     <>
       <TopBar
-        title="Contrato"
+        title="Contratos"
         subtitle={`${contracts.length} contrato(s) registrado(s)`}
         rightSlot={
           <Button variant="secondary" onClick={() => setEditTemplateOpen(true)} leftIcon={<Settings className="h-4 w-4" />}>

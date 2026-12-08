@@ -52,7 +52,7 @@ export const PAGINAS_FIXAS: PaginaDoSistema[] = [
   p('/clientesnxdigital/demandassocial', 'Demandas social', 'NX Digital', 'kanban', 'Pedidos de social media'),
   p('/demo-studio', 'Demo Studio', 'Demo Studio', 'demo', 'Demos interativas por link'),
   p('/gestao/vendas', 'Financeiro', 'Gestão', 'vendas', 'Vendas, comissões e entregas do período'),
-  p('/gestao/contrato', 'Contrato', 'Gestão', 'contrato', 'Geração e status de contratos'),
+  p('/gestao/contrato', 'Contratos', 'Gestão', 'contrato', 'Geração e status de contratos'),
   p('/gestao/pontos', 'Pontos', 'Gestão', 'pontos', 'Registro de ponto da equipe'),
   p('/gestao', 'Gestão', 'Gestão', 'gestao', 'Financeiro da empresa'),
   p('/comando', 'Centro de Comando', 'Gestão', 'comando', 'Visão geral da operação'),

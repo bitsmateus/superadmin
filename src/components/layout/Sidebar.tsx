@@ -420,7 +420,7 @@ export function Sidebar({ open, onClose, onToggle }: SidebarProps) {
   const visibleFinanceiroItems = seeFinancials
     ? [
         ...(hasVendasBoard ? [{ to: '/gestao/vendas', label: 'Financeiro', icon: ShoppingBag }] : []),
-        ...(hasContratoBoard ? [{ to: '/gestao/contrato', label: 'Contrato', icon: FileText }] : []),
+        ...(hasContratoBoard ? [{ to: '/gestao/contrato', label: 'Contratos', icon: FileText }] : []),
         { to: '/gestao/pontos', label: 'Pontos', icon: Clock },
       ]
     : []

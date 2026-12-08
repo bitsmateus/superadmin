@@ -22,7 +22,7 @@ export function DemoPreviewPage() {
         compacto
         title="Pré-visualizar"
         subtitle="Demo Studio"
-        breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Demos', to: '/demo-studio/demos' }, { label: 'Pré-visualizar' }]}
+        breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Demos', to: '/demo-studio?aba=demos' }, { label: 'Pré-visualizar' }]}
       />
       <div className="px-4 pb-10 lg:px-6">
         <div className="mb-3 flex flex-wrap items-center gap-2">

@@ -13,7 +13,12 @@ import { demoStudio, urlDoArquivo, type DemoResumo, type MeuAcesso } from '@/ser
 import { dataHora } from '@/lib/demoStudio/format'
 
 /** Grid de demos (§4.1): miniatura, status, etapas, views e leads dos últimos 30 dias. */
-export function DemoListPage() {
+export function DemoListPage({ embutido = false, abrirNovaDemo = 0 }: {
+  /** Dentro da tela única do Demo Studio (DemoStudioPage): sem cabeçalho próprio, o "Nova demo" fica no de lá. */
+  embutido?: boolean
+  /** Muda (contador) quando o "Nova demo" do cabeçalho de fora é clicado. */
+  abrirNovaDemo?: number
+} = {}) {
   const navigate = useNavigate()
   const [demos, setDemos] = React.useState<DemoResumo[] | null>(null)
   const [acesso, setAcesso] = React.useState<MeuAcesso | null>(null)
@@ -28,6 +33,7 @@ export function DemoListPage() {
   }, [carregar])
 
   const podeEditar = acesso?.role === 'ADMIN' || acesso?.role === 'EDITOR'
+  React.useEffect(() => { if (abrirNovaDemo > 0) setNovaAberta(true) }, [abrirNovaDemo])
 
   const duplicar = async (d: DemoResumo) => {
     try {
@@ -51,13 +57,15 @@ export function DemoListPage() {
 
   return (
     <>
-      <TopBar
-        compacto
-        title="Demos"
-        subtitle="Demo Studio"
-        breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Demos' }]}
-        rightSlot={podeEditar ? <Button size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setNovaAberta(true)}>Nova demo</Button> : undefined}
-      />
+      {!embutido && (
+        <TopBar
+          compacto
+          title="Demos"
+          subtitle="Demo Studio"
+          breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Demos' }]}
+          rightSlot={podeEditar ? <Button size="sm" leftIcon={<Plus className="h-4 w-4" />} onClick={() => setNovaAberta(true)}>Nova demo</Button> : undefined}
+        />
+      )}
       <div className="px-4 pb-10 lg:px-6">
         {demos === null ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -183,9 +191,6 @@ function NovaDemoModal({ open, onClose, exemplos, onCriada }: {
               </label>
             ))}
           </div>
-          <p className="mt-2 text-xs text-foreground/45">
-            Para capturar as telas direto do sistema, use a extensão do Chrome (Configurações → Extensão): ela cria a demo e as etapas sozinha.
-          </p>
         </div>
       </form>
     </Modal>

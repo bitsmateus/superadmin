@@ -52,7 +52,8 @@ function Carregando() {
 
 /* ------------------------------------------------------------------ /demo-studio (visão geral) */
 
-export function DemoOverviewPage() {
+/** embutido: dentro da tela única do Demo Studio (DemoStudioPage), sem o cabeçalho próprio. */
+export function DemoOverviewPage({ embutido = false }: { embutido?: boolean }) {
   const periodo = usePeriodo('30')
   const [filtro, setFiltro] = React.useState<FiltroSemPeriodo>({})
   const [demos, setDemos] = React.useState<DemoResumo[]>([])
@@ -65,16 +66,19 @@ export function DemoOverviewPage() {
 
   return (
     <>
-      <TopBar compacto title="Visão geral" subtitle="Demo Studio" breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Visão geral' }]}
-        titleAddon={dados && dados.aoVivo > 0 ? <Badge tone="success" dot>{dados.aoVivo} ao vivo</Badge> : undefined} />
+      {!embutido && (
+        <TopBar compacto title="Visão geral" subtitle="Demo Studio" breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Visão geral' }]}
+          titleAddon={dados && dados.aoVivo > 0 ? <Badge tone="success" dot>{dados.aoVivo} ao vivo</Badge> : undefined} />
+      )}
       <div className="space-y-4 px-4 pb-10 lg:px-6">
+        {embutido && dados && dados.aoVivo > 0 && <Badge tone="success" dot>{dados.aoVivo} ao vivo</Badge>}
         <BarraDeFiltros periodo={periodo} demos={demos} opcoes={opcoes} filtro={filtro} onFiltro={setFiltro} />
         {!dados ? <Carregando /> : dados.resumo.views === 0 && !filtro.demoId && !filtro.linkId ? (
           <EmptyState
             icon={<Activity className="h-5 w-5" />}
             title="Nenhuma sessão no período"
             description="Compartilhe o link de uma demo para começar a medir views, conclusão e leads. Acessos de quem está logado no painel não contam."
-            action={<Link to="/demo-studio/demos"><Button size="sm">Ver demos</Button></Link>}
+            action={<Link to="/demo-studio?aba=demos"><Button size="sm">Ver demos</Button></Link>}
           />
         ) : (
           <>
@@ -133,7 +137,7 @@ export function DemoAnalyticsPage() {
   return (
     <>
       <TopBar compacto title={nome || 'Analytics'} subtitle="Analytics da demo"
-        breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Demos', to: '/demo-studio/demos' }, { label: nome || 'Demo', to: `/demo-studio/demos/${id}` }, { label: 'Analytics' }]} />
+        breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Demos', to: '/demo-studio?aba=demos' }, { label: nome || 'Demo', to: `/demo-studio/demos/${id}` }, { label: 'Analytics' }]} />
       <div className="space-y-4 px-4 pb-10 lg:px-6">
         <div className="flex flex-wrap items-center gap-2">
           <Link to={`/demo-studio/demos/${id}`}><Button size="sm" variant="ghost" leftIcon={<Pencil className="h-4 w-4" />}>Editor</Button></Link>

@@ -105,7 +105,7 @@ export function PainelDeLinks({ demoId }: { demoId?: string }) {
                     </div>
                     <div className="text-xs text-foreground/45">
                       /l/{l.code}
-                      {l.lead && <> · <Link className="text-accent hover:underline" to={`/demo-studio/leads/${l.lead.id}`}>ver lead</Link></>}
+                      {l.lead && <> · lead: {l.lead.name || 'sem nome'}</>}
                       {l.expiresAt && ` · expira ${dataHora(l.expiresAt)}`}
                     </div>
                   </td>

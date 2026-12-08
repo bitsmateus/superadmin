@@ -89,17 +89,8 @@ const ClienteNxDetalhePage = React.lazy(() =>
 const DemoStudioPage = React.lazy(() =>
   import('./pages/DemoStudioPage').then((m) => ({ default: m.DemoStudioPage })),
 )
-const DemoExemplosPage = React.lazy(() =>
-  import('./pages/DemoExemplosPage').then((m) => ({ default: m.DemoExemplosPage })),
-)
-const DemoListPage = React.lazy(() =>
-  import('./pages/DemoListPage').then((m) => ({ default: m.DemoListPage })),
-)
 const DemoEditorPage = React.lazy(() =>
   import('./pages/DemoEditorPage').then((m) => ({ default: m.DemoEditorPage })),
-)
-const DemoOverviewPage = React.lazy(() =>
-  import('./pages/DemoAnalyticsPages').then((m) => ({ default: m.DemoOverviewPage })),
 )
 const DemoAnalyticsPage = React.lazy(() =>
   import('./pages/DemoAnalyticsPages').then((m) => ({ default: m.DemoAnalyticsPage })),
@@ -117,17 +108,8 @@ const DemoPublicPage = React.lazy(() =>
 const DemoLinkPage = React.lazy(() =>
   import('./pages/DemoPublicPage').then((m) => ({ default: m.DemoLinkPage })),
 )
-const DemoLeadsPage = React.lazy(() =>
-  import('./pages/DemoCrmPages').then((m) => ({ default: m.DemoLeadsPage })),
-)
-const DemoLeadPage = React.lazy(() =>
-  import('./pages/DemoCrmPages').then((m) => ({ default: m.DemoLeadPage })),
-)
 const DemoLinksPage = React.lazy(() =>
   import('./pages/DemoCrmPages').then((m) => ({ default: m.DemoLinksPage })),
-)
-const DemoSettingsPage = React.lazy(() =>
-  import('./pages/DemoCrmPages').then((m) => ({ default: m.DemoSettingsPage })),
 )
 const DemoPreviewFramePage = React.lazy(() =>
   import('./pages/DemoPublicPage').then((m) => ({ default: m.DemoPreviewFramePage })),
@@ -346,19 +328,20 @@ export default function App() {
           <Route path="/clientesnxdigital/trafego" element={<TrafegoNxPage />} />
           {/* A tela Estratégias saiu: quem tem o link antigo volta pra lista. */}
           <Route path="/clientesnxdigital/estrategias" element={<Navigate to="/clientesnxdigital/clientes" replace />} />
-          {/* Demo Studio — demos interativas por link (tabelas ds_*, docs/demo-studio/). */}
-          <Route path="/demo-studio" element={<DemoOverviewPage />} />
+          {/* Demo Studio — demos interativas por link (tabelas ds_*, docs/demo-studio/). Uma tela só, com as abas
+              Visão geral / Demos / Exemplos (?aba=); os endereços antigos das sub-abas caem nela. */}
+          <Route path="/demo-studio" element={<DemoStudioPage />} />
           <Route path="/demo-studio/demos/:id/analytics" element={<DemoAnalyticsPage />} />
           <Route path="/demo-studio/sessoes/:id" element={<DemoSessionPage />} />
-          <Route path="/demo-studio/demos" element={<DemoListPage />} />
+          <Route path="/demo-studio/demos" element={<Navigate to="/demo-studio?aba=demos" replace />} />
           <Route path="/demo-studio/demos/:id" element={<DemoEditorPage />} />
           <Route path="/demo-studio/demos/:id/preview" element={<DemoPreviewPage />} />
-          <Route path="/demo-studio/exemplos" element={<DemoExemplosPage />} />
-          <Route path="/demo-studio/leads" element={<DemoLeadsPage />} />
-          <Route path="/demo-studio/leads/:id" element={<DemoLeadPage />} />
-          <Route path="/demo-studio/links" element={<DemoLinksPage />} />
+          <Route path="/demo-studio/exemplos" element={<Navigate to="/demo-studio?aba=exemplos" replace />} />
           <Route path="/demo-studio/demos/:id/links" element={<DemoLinksPage />} />
-          <Route path="/demo-studio/configuracoes" element={<DemoSettingsPage />} />
+          {/* Leads, Links (de todas as demos) e Configurações saíram (não eram usados). */}
+          <Route path="/demo-studio/leads/*" element={<Navigate to="/demo-studio" replace />} />
+          <Route path="/demo-studio/links" element={<Navigate to="/demo-studio" replace />} />
+          <Route path="/demo-studio/configuracoes" element={<Navigate to="/demo-studio" replace />} />
           <Route path="/tarefas" element={<SupportWorkspacePage />} />
           {/* Uma cópia do menu Suporte tem rota só dela — ver SupportViewPage. */}
           <Route path="/visao/:pageId" element={<SupportViewPage />} />

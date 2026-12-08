@@ -15,7 +15,8 @@ import { demoStudio, urlDoArquivo, urlPublicaDaDemo, type DemoResumo, type MeuAc
  * Galeria de exemplos (§4.1, M5): demos marcadas como exemplo, separadas por segmento. "Usar este exemplo"
  * duplica a demo (telas reaproveitadas por referência, etapas copiadas) e abre o editor da cópia.
  */
-export function DemoExemplosPage() {
+/** embutido: dentro da tela única do Demo Studio (DemoStudioPage), sem o cabeçalho próprio. */
+export function DemoExemplosPage({ embutido = false }: { embutido?: boolean } = {}) {
   const navigate = useNavigate()
   const [demos, setDemos] = React.useState<DemoResumo[] | null>(null)
   const [acesso, setAcesso] = React.useState<MeuAcesso | null>(null)
@@ -39,7 +40,7 @@ export function DemoExemplosPage() {
 
   return (
     <>
-      <TopBar compacto title="Exemplos" subtitle="Demo Studio" breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Exemplos' }]} />
+      {!embutido && <TopBar compacto title="Exemplos" subtitle="Demo Studio" breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Exemplos' }]} />}
       <div className="px-4 pb-10 lg:px-6">
         {segmentos.length > 1 && (
           <div className="mb-4 flex flex-wrap gap-1.5">

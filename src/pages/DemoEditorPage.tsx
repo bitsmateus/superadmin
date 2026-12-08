@@ -204,7 +204,7 @@ export function DemoEditorPage() {
     }
   }
 
-  if (erro) return <div className="p-6"><EmptyState title="Não deu para abrir a demo" description={erro} action={<Button size="sm" onClick={() => navigate('/demo-studio/demos')}>Voltar</Button>} /></div>
+  if (erro) return <div className="p-6"><EmptyState title="Não deu para abrir a demo" description={erro} action={<Button size="sm" onClick={() => navigate('/demo-studio?aba=demos')}>Voltar</Button>} /></div>
   if (!demo) return <div className="grid h-64 place-items-center text-foreground/50"><Loader2 className="h-5 w-5 animate-spin" /></div>
 
   const publicada = demo.status === 'PUBLISHED'
@@ -216,7 +216,7 @@ export function DemoEditorPage() {
         compacto
         title={demo.name}
         subtitle="Editor"
-        breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Demos', to: '/demo-studio/demos' }, { label: demo.name }]}
+        breadcrumbs={[{ label: 'Demo Studio', to: '/demo-studio' }, { label: 'Demos', to: '/demo-studio?aba=demos' }, { label: demo.name }]}
         titleAddon={<Badge tone={publicada ? 'success' : 'neutral'} dot>{publicada ? 'Publicada' : 'Rascunho'}</Badge>}
       />
 

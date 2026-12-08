@@ -16,11 +16,9 @@ const InicioPage = React.lazy(() =>
 const TenantDetailPage = React.lazy(() =>
   import('./pages/TenantDetailPage').then((m) => ({ default: m.TenantDetailPage })),
 )
-const UsersPage = React.lazy(() =>
-  import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })),
-)
-const SettingsPage = React.lazy(() =>
-  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+// Configurações com a Equipe dentro (abas); /users redireciona pra cá.
+const ConfiguracoesHubPage = React.lazy(() =>
+  import('./pages/ConfiguracoesHubPage').then((m) => ({ default: m.ConfiguracoesHubPage })),
 )
 // Clientes, Tenants e Canais numa tela só (abas); /tenants e /canais redirecionam pra cá.
 const ClientesHubPage = React.lazy(() =>
@@ -358,8 +356,8 @@ export default function App() {
           <Route path="/auditoria" element={<AuditLogPage />} />
           <Route path="/admin/tubarao" element={<TubaraoDiagnosticoPage />} />
           <Route path="/admin/consolidar-crm" element={<ConsolidacaoCrmPage />} />
-          <Route path="/users" element={<UsersPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/users" element={<Navigate to="/settings?aba=equipe" replace />} />
+          <Route path="/settings" element={<ConfiguracoesHubPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

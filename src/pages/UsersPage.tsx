@@ -114,7 +114,7 @@ function useOnlineUserIds(): Set<string> {
   return online
 }
 
-export function UsersPage() {
+export function UsersPage({ abas }: { abas?: React.ReactNode } = {}) {
   const { profile, loading: authLoading } = useAuth()
   const [profiles, setProfiles] = React.useState<Profile[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -176,7 +176,9 @@ export function UsersPage() {
         }
       />
 
-      <div className="px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      {abas}
+
+      <div className={cn('px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8', abas ? 'pt-3' : 'pt-4 sm:pt-6')}>
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-foreground/55">
             <Loader2 className="h-4 w-4 animate-spin" />

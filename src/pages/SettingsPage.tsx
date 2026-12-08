@@ -1,4 +1,4 @@
-﻿import * as React from 'react'
+import * as React from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -36,7 +36,7 @@ import { copyToClipboard } from '@/lib/clipboard'
 import { CrmSettingsSection } from '@/components/crm/CrmSettingsSection'
 import { db } from '@/services/db'
 
-export function SettingsPage() {
+export function SettingsPage({ abas }: { abas?: React.ReactNode } = {}) {
   const qc = useQueryClient()
   const servers = useAuthStore((s) => s.servers)
   const selectedServerId = useAuthStore((s) => s.selectedServerId)
@@ -57,7 +57,9 @@ export function SettingsPage() {
         subtitle="Servidores e integrações do painel"
       />
 
-      <div className="px-4 py-4 sm:px-6 sm:py-6 lg:px-8 space-y-6">
+      {abas}
+
+      <div className={cn('space-y-6 px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8', abas ? 'pt-3' : 'pt-4 sm:pt-6')}>
         <SettingsHeader />
 
         <section className="space-y-4">

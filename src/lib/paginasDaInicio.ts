@@ -57,7 +57,7 @@ export const PAGINAS_FIXAS: PaginaDoSistema[] = [
   p('/gestao', 'Gestão', 'Gestão', 'gestao', 'Financeiro da empresa'),
   p('/comando', 'Centro de Comando', 'Gestão', 'comando', 'Visão geral da operação'),
   p('/trafego', 'Tráfego', 'Gestão', 'trafego', 'Investimento em anúncios da NX'),
-  p('/users', 'Equipe', 'Sistema', 'equipe', 'Usuários e permissões'),
+  p('/users', 'Equipe', 'Sistema', 'equipe', 'Usuários e permissões (em Configurações)'),
   p('/equipe', 'Performance', 'Sistema', 'performance', 'Desempenho do time'),
   p('/relatorios', 'Relatórios', 'Sistema', 'relatorios', 'Relatórios da operação'),
   p('/nps', 'NPS', 'Sistema', 'nps', 'Satisfação dos clientes'),

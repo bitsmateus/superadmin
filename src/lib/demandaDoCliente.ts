@@ -121,3 +121,37 @@ export function ehTipoSuporte(tipo: string | null | undefined): boolean {
   const t = (tipo ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
   return t === 'suporte' || t === 'suportecomum'
 }
+
+// ── Reunião marcada junto com a demanda (pedido de 09/12): opcional; vai pra agenda compartilhada com link do Meet ──
+
+export const DURACOES_DA_REUNIAO = [30, 60, 90, 120] as const
+
+/** Início e fim da reunião no horário de Brasília (sem horário de verão desde 2019). null = data/hora inválida. */
+export function inicioEFimDaReuniao(data: string, hora: string, minutos: number): { start: string; end: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !/^\d{2}:\d{2}$/.test(hora) || !(minutos > 0)) return null
+  const start = `${data}T${hora}:00-03:00`
+  const t = Date.parse(start)
+  if (Number.isNaN(t)) return null
+  return { start, end: new Date(t + minutos * 60_000).toISOString() }
+}
+
+/** Subtipo da reunião de suporte na agenda: configuração de cliente novo = entrega; IA = ia; o resto = alinhamento. */
+export function subtipoDaReuniao(categoria: string, tipo: string): 'entrega' | 'ia' | 'alinhamento' {
+  if (categoria === 'CONFIGURAÇÃO NOVO CLIENTE') return 'entrega'
+  if (/\bIA\b/i.test(tipo)) return 'ia'
+  return 'alinhamento'
+}
+
+/** Mensagem curta pro cliente com a data combinada e o link da reunião. */
+export function mensagemDaReuniao(d: { nome: string; start: string; meetLink?: string | null }): string {
+  const tz = 'America/Sao_Paulo'
+  const quando = new Date(d.start)
+  const semana = quando.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: tz })
+  const dia = quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: tz })
+  const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: tz })
+  const primeiro = d.nome.trim().split(/\s+/)[0] ?? ''
+  return [
+    `Olá${primeiro ? `, ${primeiro}` : ''}! Combinado: nossa reunião ficou para ${semana}, dia ${dia}, às ${hora}.`,
+    d.meetLink ? `Link da reunião: ${d.meetLink}` : '',
+  ].filter(Boolean).join('\n')
+}

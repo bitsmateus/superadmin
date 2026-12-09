@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { Select } from '@/components/ui/Select'
 import { AgendamentoField } from '@/components/comercial/AgendamentoField'
+import { agendaApi, type CalendarEvent } from '@/api/agenda'
 import { useAuth } from '@/hooks/useAuth'
 import { useClients } from '@/hooks/useClients'
 import { useLeadBoards } from '@/hooks/useLeadBoards'
@@ -16,7 +17,10 @@ import { leadBoardsService } from '@/services/leadBoards'
 import { leadLabelsService } from '@/services/leadLabels'
 import { leadNotesService } from '@/services/leadNotes'
 import { db } from '@/services/db'
-import { CATEGORIAS_DA_DEMANDA, buscarClientes, descricaoDeOutroOk, ehCategoriaDeConfiguracao, ehTipoSuporte, textoDaNotaDeDemanda } from '@/lib/demandaDoCliente'
+import {
+  CATEGORIAS_DA_DEMANDA, DURACOES_DA_REUNIAO, buscarClientes, descricaoDeOutroOk, ehCategoriaDeConfiguracao, ehTipoSuporte,
+  inicioEFimDaReuniao, mensagemDaReuniao, subtipoDaReuniao, textoDaNotaDeDemanda,
+} from '@/lib/demandaDoCliente'
 import type { Client } from '@/types/client'
 import type { LeadBoard } from '@/types/leadBoard'
 
@@ -90,6 +94,31 @@ export function NovaDemandaModal({ board: quadroFixo, onClose, onCriada, cliente
   const [demanda, setDemanda] = React.useState('')
   const [tentou, setTentou] = React.useState(false)
   const [criando, setCriando] = React.useState(false)
+  // Reunião com o cliente (opcional): vai pra agenda compartilhada (a mesma da tela Agenda), com link do Meet, e no fim
+  // sai a mensagem curta pra mandar pro cliente.
+  const paginas = useLeadPages()
+  const [agendar, setAgendar] = React.useState(false)
+  const [dataReuniao, setDataReuniao] = React.useState('')
+  const [horaReuniao, setHoraReuniao] = React.useState('')
+  const [duracao, setDuracao] = React.useState(60)
+  const [livres, setLivres] = React.useState<string[] | null>(null)
+  const [erroLivres, setErroLivres] = React.useState('')
+  const [marcada, setMarcada] = React.useState<{ event: CalendarEvent; mensagem: string; rowId: string } | null>(null)
+  const reuniao = agendar ? inicioEFimDaReuniao(dataReuniao, horaReuniao, duracao) : null
+
+  // Horários livres da agenda no dia escolhido — atalho; dá pra digitar outro horário.
+  React.useEffect(() => {
+    if (!agendar || !/^\d{4}-\d{2}-\d{2}$/.test(dataReuniao)) { setLivres(null); setErroLivres(''); return }
+    let vivo = true
+    agendaApi.getFreeSlots(dataReuniao, duracao)
+      .then((r) => {
+        if (!vivo) return
+        setErroLivres('')
+        setLivres(r.slots.map((x) => new Date(x.start).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })))
+      })
+      .catch((e) => { if (vivo) { setLivres(null); setErroLivres((e as Error).message) } })
+    return () => { vivo = false }
+  }, [agendar, dataReuniao, duracao])
 
   // Trocou de responsável: o Tipo é de cada CRM, então escolhe de novo se ele não existir no outro.
   React.useEffect(() => {
@@ -117,6 +146,9 @@ export function NovaDemandaModal({ board: quadroFixo, onClose, onCriada, cliente
     : !categoria ? 'Escolha o tipo: Suporte, Configuração nova ou Configuração novo cliente.'
     : ehConfig && !tipoDeConfig ? 'Escolha o tipo da configuração (API OFICIAL, IA BÁSICA…).'
     : !/^\d{4}-\d{2}-\d{2}/.test(finalizar) ? 'Escolha a data de "Finalizar até".'
+    : demanda.trim().length < 3 ? 'Escreva o que fazer.'
+    : agendar && !reuniao ? 'Reunião: escolha o dia e o horário (ou desmarque "Marcar reunião").'
+    : agendar && reuniao && Date.parse(reuniao.start) < Date.now() ? 'Reunião: o horário já passou.'
     : ''
 
   const criar = async () => {
@@ -149,6 +181,29 @@ export function NovaDemandaModal({ board: quadroFixo, onClose, onCriada, cliente
         const html = linhas.map((l) => `<p>${escaparHtml(l)}</p>`).join('')
         await leadNotesService.addNote(row.id, html, quem)
       }
+      // Reunião: marca na agenda. Se a agenda falhar, o card já existe — avisa e segue.
+      if (agendar && reuniao) {
+        try {
+          const { event } = await agendaApi.createMeeting({
+            tipo: 'suporte',
+            subtipo: subtipoDaReuniao(categoria, tipo),
+            clienteId: modoCliente === 'cliente' && clienteEscolhido ? clienteEscolhido.id : null,
+            clienteNome: dados.empresa || dados.nome,
+            responsavel: paginas.find((p) => p.id === board.page)?.responsavel?.trim() || quem,
+            start: reuniao.start,
+            end: reuniao.end,
+            obs: texto,
+          })
+          const mensagem = mensagemDaReuniao({ nome: dados.nome, start: event.start, meetLink: event.meetLink })
+          const quando = new Date(event.start).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
+          await leadNotesService.addNote(row.id, `<p>Reunião marcada na agenda: ${escaparHtml(quando)}${event.meetLink ? ` · ${escaparHtml(event.meetLink)}` : ''}</p>`, quem)
+          setMarcada({ event, mensagem, rowId: row.id })
+          setCriando(false)
+          return
+        } catch (err) {
+          toast.error('Demanda criada, mas não deu pra marcar na agenda: ' + (err as Error).message)
+        }
+      }
       // Cliente que já existe: a demanda criada também aparece em "Notas internas" dele (quem criou, número ou grupo, tipo, prazo e o que fazer).
       if (modoCliente === 'cliente' && clienteEscolhido) {
         db.addInternalNote(clienteEscolhido.id, textoDaNotaDeDemanda({
@@ -161,6 +216,44 @@ export function NovaDemandaModal({ board: quadroFixo, onClose, onCriada, cliente
       toast.error('Falha ao criar a demanda: ' + (err as Error).message)
       setCriando(false)
     }
+  }
+
+  if (marcada && board) {
+    const fechar = () => { onCriada?.(marcada.rowId, board); onClose() }
+    const quando = new Date(marcada.event.start).toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
+    return (
+      <Modal
+        open
+        onClose={fechar}
+        title="Demanda criada e reunião marcada"
+        size="sm"
+        footer={<Button onClick={fechar}>Fechar</Button>}
+      >
+        <div className="space-y-3 text-sm">
+          <p className="text-foreground/75">Na agenda: <span className="font-medium text-foreground">{quando}</span></p>
+          {marcada.event.meetLink ? (
+            <div className="flex items-center gap-2">
+              <a href={marcada.event.meetLink} target="_blank" rel="noreferrer" className="min-w-0 truncate text-accent hover:underline">{marcada.event.meetLink}</a>
+              <Button size="sm" variant="secondary" onClick={() => { void navigator.clipboard.writeText(marcada.event.meetLink!).then(() => toast.success('Link copiado')) }}>Copiar link</Button>
+            </div>
+          ) : (
+            <p className="text-xs text-warning">A agenda não devolveu link do Meet.</p>
+          )}
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-foreground/70">Mensagem pro cliente</p>
+            <textarea
+              readOnly
+              value={marcada.mensagem}
+              rows={4}
+              className="w-full resize-none rounded-lg border border-line bg-surface px-2.5 py-2 text-sm text-foreground outline-none"
+            />
+            <Button size="sm" className="mt-1.5" onClick={() => { void navigator.clipboard.writeText(marcada.mensagem).then(() => toast.success('Mensagem copiada')) }}>
+              Copiar mensagem
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    )
   }
 
   return (
@@ -329,7 +422,7 @@ export function NovaDemandaModal({ board: quadroFixo, onClose, onCriada, cliente
           </div>
         </div>
         <div>
-          <p className="mb-1.5 text-xs font-medium text-foreground/70">O que fazer</p>
+          <p className="mb-1.5 text-xs font-medium text-foreground/70">O que fazer *</p>
           <textarea
             aria-label="O que fazer"
             value={demanda}
@@ -338,6 +431,59 @@ export function NovaDemandaModal({ board: quadroFixo, onClose, onCriada, cliente
             placeholder="A demanda, do jeito que o cliente pediu. Vira a primeira Atualização do card."
             className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 text-sm text-foreground outline-none placeholder:text-foreground/35 focus:border-accent/50"
           />
+        </div>
+        <div className="rounded-lg border border-line p-2.5">
+          <label className="flex items-center gap-2 text-sm font-medium text-foreground/80">
+            <input type="checkbox" checked={agendar} onChange={(e) => setAgendar(e.target.checked)} className="h-4 w-4 accent-[#4F8EF7]" />
+            Marcar reunião na agenda (opcional)
+          </label>
+          {agendar && (
+            <div className="mt-2.5 space-y-2">
+              <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+                <input
+                  type="date"
+                  aria-label="Dia da reunião"
+                  value={dataReuniao}
+                  onChange={(e) => setDataReuniao(e.target.value)}
+                  className="rounded-lg border border-line bg-surface px-2.5 py-2 text-sm text-foreground outline-none focus:border-accent/50"
+                />
+                <input
+                  type="time"
+                  aria-label="Horário da reunião"
+                  value={horaReuniao}
+                  onChange={(e) => setHoraReuniao(e.target.value)}
+                  className="rounded-lg border border-line bg-surface px-2.5 py-2 text-sm text-foreground outline-none focus:border-accent/50"
+                />
+                <select
+                  aria-label="Duração"
+                  value={duracao}
+                  onChange={(e) => setDuracao(Number(e.target.value))}
+                  className="rounded-lg border border-line bg-surface px-2 py-2 text-sm text-foreground outline-none"
+                >
+                  {DURACOES_DA_REUNIAO.map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60}h`.replace('.5h', 'h30')}</option>)}
+                </select>
+              </div>
+              {livres && (
+                livres.length ? (
+                  <div className="flex flex-wrap gap-1">
+                    <span className="mr-1 self-center text-[11px] text-foreground/45">Livres:</span>
+                    {livres.slice(0, 12).map((h) => (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() => setHoraReuniao(h)}
+                        className={cn('rounded-md border px-1.5 py-0.5 text-[11px]', h === horaReuniao ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line text-foreground/60 hover:bg-elevate/[0.05]')}
+                      >
+                        {h}
+                      </button>
+                    ))}
+                  </div>
+                ) : <p className="text-[11px] text-foreground/45">Sem horário livre nesse dia no horário comercial.</p>
+              )}
+              {erroLivres && <p className="text-[11px] text-warning">Não deu pra ver os horários livres: {erroLivres}</p>}
+              <p className="text-[11px] text-foreground/45">Vai pra agenda compartilhada com link do Meet. Depois de criar, sai a mensagem pronta pra mandar pro cliente.</p>
+            </div>
+          )}
         </div>
         {tentou && falta && <p className="text-xs text-danger">{falta}</p>}
       </div>

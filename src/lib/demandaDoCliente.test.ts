@@ -80,3 +80,23 @@ test('ehTipoSuporte: SUPORTE (e o antigo SUPORTE COMUM) é suporte; os tipos de 
   for (const t of ['SUPORTE', 'suporte', 'SUPORTE COMUM']) assert.equal(ehTipoSuporte(t), true, t)
   for (const t of ['API OFICIAL', 'IA BÁSICA', 'API COMUM + IA BÁSICA', '', null, undefined]) assert.equal(ehTipoSuporte(t), false, String(t))
 })
+
+test('reunião da demanda: início e fim no horário de Brasília', async () => {
+  const { inicioEFimDaReuniao } = await import('./demandaDoCliente')
+  const r = inicioEFimDaReuniao('2026-12-11', '14:00', 60)
+  assert.equal(r?.start, '2026-12-11T14:00:00-03:00')
+  assert.equal(r?.end, '2026-12-11T18:00:00.000Z')
+  assert.equal(inicioEFimDaReuniao('', '14:00', 60), null)
+  assert.equal(inicioEFimDaReuniao('2026-12-11', '', 60), null)
+})
+
+test('reunião da demanda: subtipo e mensagem curta pro cliente', async () => {
+  const { subtipoDaReuniao, mensagemDaReuniao } = await import('./demandaDoCliente')
+  assert.equal(subtipoDaReuniao('CONFIGURAÇÃO NOVO CLIENTE', 'API OFICIAL'), 'entrega')
+  assert.equal(subtipoDaReuniao('CONFIGURAÇÃO NOVA', 'IA BÁSICA'), 'ia')
+  assert.equal(subtipoDaReuniao('SUPORTE', 'SUPORTE'), 'alinhamento')
+  const m = mensagemDaReuniao({ nome: 'Carlos Souza', start: '2026-12-11T14:00:00-03:00', meetLink: 'https://meet.google.com/abc-defg-hij' })
+  assert.match(m, /^Olá, Carlos! Combinado: nossa reunião ficou para sexta-feira, dia 11\/12, às 14:00\./)
+  assert.match(m, /Link da reunião: https:\/\/meet\.google\.com\/abc-defg-hij$/)
+  assert.doesNotMatch(mensagemDaReuniao({ nome: '', start: '2026-12-11T14:00:00-03:00' }), /Link/)
+})

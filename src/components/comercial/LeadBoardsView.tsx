@@ -51,6 +51,7 @@ import { LeadDashboardView } from '@/components/comercial/LeadDashboardView'
 import { DashboardDoSuporte } from '@/components/comercial/DashboardDoSuporte'
 import { CloserMetricsGrid } from '@/components/comercial/CloserMetricsGrid'
 import { isLeadTubarao, PAGINA_TUBARAO } from '@/lib/leadTubarao'
+import { PAGINA_CRM_TUBARAO } from '@/lib/abasJuntas'
 import { desdeQuando, MARCAS, passaNaMarca, rotuloDaMarca, type MarcaDoLead } from '@/lib/marcaDoLead'
 import { CONTATOS_DE, ehLeadsFriosDoLuis, limiteDeDiasDoContato, limiteDeDiasDoTipo } from '@/lib/diasDeContato'
 import { useCrmConsolidado, PAGINA_UNIFICADA } from '@/hooks/useCrmConsolidado'
@@ -191,7 +192,7 @@ function isIanMateusPage(pageName: string): boolean {
  * CRM LUIS CLOSER e o CRM TUBARAO (crm-outbound, mesmas regras do CRM ARTHUR — 16/11). */
 function semBlocoDeNotas(pageId: string, pageName: string): boolean {
   return isIanMateusPage(pageName) || isIanMateusPage(pageId) || pageId === 'novos_leads' || pageId === 'crm-arthur'
-    || pageId === 'crm-luis-closer' || pageId === 'crm-outbound'
+    || pageId === 'crm-luis-closer' || pageId === 'crm-outbound' || pageId === PAGINA_CRM_TUBARAO
 }
 
 /** Colunas visíveis numa aba — a coluna SDR só faz sentido em Novos Leads (várias pessoas
@@ -1917,7 +1918,7 @@ function CreateBoardModal({ open, onClose, page }: { open: boolean; onClose: () 
 }
 
 /** Abas em que o admin vê o sininho do dono (Arthur: CRM ARTHUR e a aba CRM IA LUIZA; Luis: CRM LUIS CLOSER). */
-const PAGINAS_COM_SININHO = new Set(['crm-arthur', 'crm-ia-luiza', 'crm-outbound', 'crm-luis-closer'])
+const PAGINAS_COM_SININHO = new Set(['crm-arthur', 'crm-ia-luiza', 'crm-outbound', PAGINA_CRM_TUBARAO, 'crm-luis-closer'])
 
 export interface LeadBoardsViewProps {
   page: LeadBoardPage

@@ -41,5 +41,8 @@ test('Leads Frios: só no CRM do Luis', async () => {
   const { ehLeadsFriosDoLuis } = await import('./diasDeContato')
   assert.equal(ehLeadsFriosDoLuis({ page: 'crm-arthur', name: 'Leads Frios' }), true)
   assert.equal(ehLeadsFriosDoLuis({ page: 'crm-ia-luiza', name: 'Leads Frios' }), false)
+  // CRM TUBARAO novo (cópia do CRM do Luis): mesma regra.
+  assert.equal(ehLeadsFriosDoLuis({ page: 'crm-tubarao-novo', name: 'Leads Frios' }), true)
+  assert.equal(ehLeadsFriosDoLuis({ page: 'crm-outbound', name: 'Leads Frios' }), false)
   assert.equal(ehLeadsFriosDoLuis({ page: 'crm-arthur', name: 'Primeiro contato' }), false)
 })

@@ -8,7 +8,7 @@ import type { PoolClient } from 'pg';
 import { query, queryOne, queryAsActor, withTransaction, ehNomeDeColuna } from '../db.js';
 import { chaveTelefone, mesmoTelefone } from '../lib/integracaoCards.js';
 import { allowedPageIds } from './leadPages.js';
-import { comAbasJuntas, saoAbasJuntas } from '../lib/abasJuntas.js';
+import { comAbasJuntas, PAGINA_CRM_TUBARAO, saoAbasJuntas } from '../lib/abasJuntas.js';
 import { CAMPOS_DA_LINHA_DO_TEMPO, ehCampoDaLinhaDoTempo, registrarMudancaDeCampo } from '../lib/linhaDoTempo.js';
 import { ehDoFinanceiro, podeVerMetricasDoCloser } from '../lib/acessoMenu.js';
 import { reunioesDoCloser } from '../lib/reunioesDoCloser.js';
@@ -1180,9 +1180,10 @@ export async function syncCopiaDaIa(leadRowId: string) {
     // Abas separadas: a lead fica no CRM do SDR e ganha uma cópia no CRM IA LUIZA.
     // Uma cópia que já existia vai pra lixeira na próxima edição da original.
     // CRM TUBARAO (pedido de 13/11): a lead da Luiza que está lá NÃO ganha cópia no CRM IA LUIZA (o card dela fica só
-    // no Tubarão, com SDR "IA Luiza"); uma cópia que já existia vai pra lixeira na próxima edição.
+    // no Tubarão, com SDR "IA Luiza"); uma cópia que já existia vai pra lixeira na próxima edição. O CRM TUBARAO novo
+    // (10/12) segue a mesma regra.
     const deveTer = ehSdrDaIa(lead.sdr) && !!etapa && !STATUS_INICIO_DO_FUNIL.has(normalizaNome(etapa))
-      && !saoAbasJuntas(lead.page, PAGE_IA) && lead.page !== PAGINA_TUBARAO;
+      && !saoAbasJuntas(lead.page, PAGE_IA) && lead.page !== PAGINA_TUBARAO && lead.page !== PAGINA_CRM_TUBARAO;
     if (!deveTer) {
       if (copia && !copia.deleted_at) await query('UPDATE lead_rows SET deleted_at = NOW() WHERE id = $1', [copia.id]);
       return;

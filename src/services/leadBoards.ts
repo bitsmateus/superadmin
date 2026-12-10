@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import { api, onSseEvent } from '@/services/api'
 import type { LeadBoard, LeadBoardPage, LeadRow } from '@/types/leadBoard'
 import { leadPagesService } from '@/services/leadPages'
-import { saoAbasJuntas } from '@/lib/abasJuntas'
+import { PAGINA_CRM_TUBARAO, saoAbasJuntas } from '@/lib/abasJuntas'
 import { ehQuadroDeFollowUpAgendado } from '@/lib/followUpAgendado'
 import { agendamentoLevaPraReuniao, quadroDeReuniaoAgendada } from '@/lib/agendamentoLevaPraReuniao'
 import { abaComRegraDeStatus, campoOk, ehSdrDaIa, exigenciasDoStatus, leadCobraMotivo, mesmoStatus, motivoValido, ofereceAgendadoPelaIa, statusExigeMotivo, type CampoDoPopup } from '@/lib/regraDoStatus'
@@ -359,8 +359,9 @@ function exigenciaDaMudanca(atual: LeadParaRegra | null, patch: Partial<LeadRow>
   return campos.length
     ? {
         status: statusNovo, campos, oferecerIa: ofereceAgendadoPelaIa(statusNovo, aba?.name ?? '', quadroDestino.page),
-        // CRM TUBARAO (crm-outbound): a lead da IA fica só lá, sem cópia no CRM IA LUIZA.
-        copiaNaIa: !saoAbasJuntas(quadroDestino.page, 'crm-ia-luiza') && quadroDestino.page !== 'crm-outbound',
+        // CRM TUBARAO (o antigo crm-outbound e o novo): a lead da IA fica só lá, sem cópia no CRM IA LUIZA.
+        copiaNaIa: !saoAbasJuntas(quadroDestino.page, 'crm-ia-luiza') && quadroDestino.page !== 'crm-outbound'
+          && quadroDestino.page !== PAGINA_CRM_TUBARAO,
       }
     : null
 }

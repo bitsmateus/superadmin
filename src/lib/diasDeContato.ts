@@ -40,9 +40,12 @@ export function ehQuadroLeadsFrios(nomeDoQuadro: string | null | undefined): boo
 /** Aba do CRM do Luis (o id ficou "crm-arthur" de quando a aba era do Arthur). */
 export const PAGINA_CRM_DO_LUIS = 'crm-arthur'
 
-/** O quadro é o Leads Frios do CRM do Luis — o único onde vale a regra de dono/comercial. */
+/** CRM TUBARAO novo (10/12): cópia dos quadros do CRM do Luis, com a mesma regra no Leads Frios. */
+export const PAGINA_CRM_TUBARAO_NOVO = 'crm-tubarao-novo'
+
+/** O quadro é o Leads Frios do CRM do Luis (ou do CRM TUBARAO novo, igual a ele) — onde vale a regra de dono/comercial. */
 export function ehLeadsFriosDoLuis(quadro: { page?: string; name?: string } | null | undefined): boolean {
-  return !!quadro && quadro.page === PAGINA_CRM_DO_LUIS && ehQuadroLeadsFrios(quadro.name)
+  return !!quadro && (quadro.page === PAGINA_CRM_DO_LUIS || quadro.page === PAGINA_CRM_TUBARAO_NOVO) && ehQuadroLeadsFrios(quadro.name)
 }
 
 /** Até que dia de contato a lead do Leads Frios vai, pelo contato (undefined = não informado, mostra tudo). */

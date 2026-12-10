@@ -26,3 +26,13 @@ export function pedeOTubarao(pedido: unknown): boolean {
   const p = normalizaNome(pedido);
   return p === 'crmoutbound' || p === 'crmtubarao';
 }
+
+/**
+ * Abas que um pedido de quadro da API pode alcançar. O CRM TUBARAO novo (10/12) só entra quando o pedido é o id
+ * exato dele: o nome "CRM TUBARAO" (e "crm-outbound", "tubarao"...) continua resolvendo como sempre — pro CRM LUIS
+ * com a marca de Tubarão depois da junção —, então nenhum fluxo do n8n muda de destino sozinho. Função pura.
+ */
+export function quadrosQueOPedidoAlcanca<Q extends { id: string }>(quadros: Q[], pedido: unknown, paginaNova: string): Q[] {
+  if (typeof pedido === 'string' && pedido.trim() === paginaNova) return quadros;
+  return quadros.filter((q) => q.id !== paginaNova);
+}

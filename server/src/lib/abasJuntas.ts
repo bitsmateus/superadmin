@@ -4,8 +4,15 @@
  * sem precisar marcar cada uma na Equipe. Espelho do front em src/lib/abasJuntas.ts.
  */
 export const ABAS_JUNTAS: Record<string, string[]> = {
-  'crm-arthur': ['crm-ia-luiza', 'crm-outbound'],
+  'crm-arthur': ['crm-ia-luiza', 'crm-outbound', 'crm-tubarao-novo'],
 };
+
+/**
+ * CRM TUBARAO novo (pedido de 10/12): terceira aba da tela do CRM LUIS, com os mesmos quadros e etiquetas dele e
+ * nascida sem nenhum lead. O id é outro de propósito: `crm-outbound` é o CRM TUBARAO antigo, já juntado no CRM LUIS,
+ * e o n8n ainda pede por ele (ver lib/juncaoTubarao.ts).
+ */
+export const PAGINA_CRM_TUBARAO = 'crm-tubarao-novo';
 
 /** A allowlist de abas com as abas de dentro das que já estão liberadas (sem repetir). */
 export function comAbasJuntas(pageIds: string[]): string[] {

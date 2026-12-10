@@ -4,8 +4,12 @@
  * ver server/src/lib/abasJuntas.ts), e entre elas não há cópia de card.
  */
 export const ABAS_JUNTAS: Record<string, string[]> = {
-  'crm-arthur': ['crm-ia-luiza', 'crm-outbound'],
+  'crm-arthur': ['crm-ia-luiza', 'crm-outbound', 'crm-tubarao-novo'],
 }
+
+/** CRM TUBARAO novo (10/12): terceira aba da tela do CRM LUIS, mesmos quadros dele. O `crm-outbound` é o antigo, já
+ * juntado no CRM LUIS. Espelho de server/src/lib/abasJuntas.ts. */
+export const PAGINA_CRM_TUBARAO = 'crm-tubarao-novo'
 
 /** A aba de fora que mostra esta, ou undefined se ela não está dentro de nenhuma. */
 export function abaDeFora(pageId: string): string | undefined {

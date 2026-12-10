@@ -6,9 +6,9 @@ import {
   completarEspelhoComAsOrigens, idCanonicoDasNotas, logLeadEvent, PAGE_IA, PAGINA_TUBARAO, propagarEspelho, SDR_IA,
   sincronizarContagemNotas, statusDoQuadro, syncCopiaDaIa, syncEspelhoReuniaoAgendada,
 } from './leadBoards.js';
-import { saoAbasJuntas } from '../lib/abasJuntas.js';
+import { PAGINA_CRM_TUBARAO, saoAbasJuntas } from '../lib/abasJuntas.js';
 import { normalizaNome } from '../lib/normalizaNome.js';
-import { PAGINA_DO_TUBARAO_AGORA, pedeOTubarao, tubaraoJuntado } from '../lib/juncaoTubarao.js';
+import { PAGINA_DO_TUBARAO_AGORA, pedeOTubarao, quadrosQueOPedidoAlcanca, tubaraoJuntado } from '../lib/juncaoTubarao.js';
 import { preencherSdrDaAba } from '../lib/sdrDaAba.js';
 import { avisarAgendamentoNoGrupo } from '../jobs/avisoAgendamento.js';
 import { agendamentoParaIso } from '../lib/reuniaoResultado.js';
@@ -216,7 +216,9 @@ async function anotar(cardId: string, texto: string): Promise<void> {
  * traduzir o id ali pararia o Tubarão. `tubarao` diz se quem chamou precisa filtrar/marcar a lead.
  */
 async function acharQuadro(pedido: unknown): Promise<{ id?: string; nome?: string; tubarao?: boolean; erro?: string }> {
-  const quadros = await query<{ id: string; name: string }>('SELECT id, name FROM lead_pages WHERE archived_at IS NULL');
+  // O CRM TUBARAO novo só pelo id exato dele: pelo nome, o pedido segue indo pra onde sempre foi.
+  const quadros = quadrosQueOPedidoAlcanca(
+    await query<{ id: string; name: string }>('SELECT id, name FROM lead_pages WHERE archived_at IS NULL'), pedido, PAGINA_CRM_TUBARAO);
   const r = resolverQuadro(quadros, pedido);
   if (!r.id && pedeOTubarao(pedido) && (await tubaraoJuntado())) {
     const destino = quadros.find((q) => q.id === PAGINA_DO_TUBARAO_AGORA);

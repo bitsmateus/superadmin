@@ -2713,6 +2713,43 @@ END; $$`);
     }
   }
 
+  // CRM TUBARAO novo (pedido de 10/12): terceira aba da tela do CRM LUIS (ver lib/abasJuntas.ts), com os mesmos
+  // quadros e etiquetas do CRM LUIS (crm-arthur) e SEM nenhum lead — igual ao "Duplicar" das abas. Roda depois do
+  // Follow-up Agendado e do Leads Frios, pra cópia já nascer com eles. Só na primeira vez: se a aba já existe (mesmo
+  // arquivada ou com quadros mexidos), não toca em nada. O quadro de Vendas (is_vendas) é único no sistema e fica de
+  // fora; "sdr" é etiqueta global. O id não é o `crm-outbound` (o CRM TUBARAO antigo, já juntado no CRM LUIS).
+  // Nada muda no CRM LUIS nem nos acessos: quem vê o CRM LUIS passa a ver a aba nova por estar na mesma tela.
+  {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: luis } = await client.query<{ responsavel: string }>(`SELECT responsavel FROM lead_pages WHERE id = 'crm-arthur'`);
+      if (luis.length) {
+        const { rows: criou } = await client.query(
+          `INSERT INTO lead_pages (id, name, position, section, responsavel)
+           SELECT 'crm-tubarao-novo', 'CRM TUBARAO', COALESCE(MAX(position), -1) + 1, 'comercial', $1 FROM lead_pages
+           ON CONFLICT (id) DO NOTHING RETURNING id`, [luis[0].responsavel ?? '']);
+        if (criou.length) {
+          const quadros = await client.query(
+            `INSERT INTO lead_boards (name, color, page, position, is_contrato)
+             SELECT name, color, 'crm-tubarao-novo', position, is_contrato FROM lead_boards
+             WHERE page = 'crm-arthur' AND is_vendas = false ORDER BY position`);
+          const etiquetas = await client.query(
+            `INSERT INTO lead_labels (field, name, color, position, page_id)
+             SELECT field, name, color, position, 'crm-tubarao-novo' FROM lead_labels
+             WHERE page_id = 'crm-arthur' AND field != 'sdr'`);
+          console.log(`[crm-tubarao-novo] aba CRM TUBARAO criada: ${quadros.rowCount} quadro(s) e ${etiquetas.rowCount} etiqueta(s) do CRM LUIS, sem leads`);
+        }
+      }
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      console.warn('[db] CRM TUBARAO novo não criado:', (e as Error).message);
+    } finally {
+      client.release();
+    }
+  }
+
   console.log('[db] migrations applied');
 }
 

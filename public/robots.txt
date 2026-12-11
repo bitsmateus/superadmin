@@ -1,0 +1,4 @@
+# Painel interno do Grupo NX Digital — não indexar.
+# O rastreamento fica liberado para que os buscadores vejam o "noindex" e removam as páginas antigas.
+User-agent: *
+Allow: /
